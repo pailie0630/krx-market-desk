@@ -373,6 +373,11 @@ body[data-board] #news-popup strong{font-size:1.2em}
 <div><small>평가금액</small><b id="market-value"></b></div>
 <div><small>보유 수익률</small><b id="return-rate"></b></div>
 </div>
+<form id="coin-exchange" class="history-tools">
+<div><strong id="coin-balance">0 코인</strong><br><small>1코인 = 1,000만 원 · 환산 가능 매도대금 <span id="coin-cash">0원</span></small></div>
+<label>환산할 코인 수 <input id="coin-quantity" type="number" min="1" step="1" inputmode="numeric" required style="width:7em"></label>
+<button type="submit">코인으로 환산</button>
+</form>
 <div class="scroll-table">
 <table><thead><tr><th>종목명</th><th>보유</th><th>매도 가능</th><th>평균 매수단가</th><th>현재가</th><th>평가손익</th><th>수익률</th></tr></thead>
 <tbody id="holdings"></tbody></table>
@@ -514,6 +519,7 @@ let backend;
 let cloudAccount = null;
 let checkingSession = true;
 let localUnreadable = false;
+const coinPrice = 10_000_000;
 let account = loadAccount();
 
 for (const stock of stocks) {
@@ -1213,7 +1219,7 @@ async function syncMarket() {
 }
 
 function newAccount() {
-  return { cash: initialCash, positions: {}, pending: [], fills: [], nextId: 1 };
+  return { cash: initialCash, coins: 0, saleCash: 0, positions: {}, pending: [], fills: [], nextId: 1 };
 }
 
 function showToast(message, success = false) {
@@ -1257,6 +1263,18 @@ function validateAccount(data) {
       if (left < 0) throw new Error("Invalid share reservation");
       freeShares.set(order.code, left);
     }
+  }
+  if (data.coins===undefined && data.saleCash===undefined) {
+    data.coins=0;
+    let proceeds=0;
+    for (const fill of data.fills.slice().reverse()) {
+      const {payment}=costs(fill.side,fill.price,fill.quantity);
+      proceeds=fill.side==="sell"?proceeds+payment:Math.max(0,proceeds-payment);
+    }
+    data.saleCash=Math.min(proceeds,data.cash);
+  }
+  if (!isWhole(data.coins) || !isWhole(data.coins*coinPrice) || !isWhole(data.saleCash) || data.saleCash>data.cash) {
+    throw new Error("Invalid coin balance");
   }
   return data;
 }
@@ -1385,11 +1403,13 @@ function fillOrder(order, price) {
   const position = account.positions[code] ?? { quantity: 0, cost: 0 };
   if (side === "buy") {
     account.cash -= payment;
+    account.saleCash=Math.max(0,account.saleCash-payment);
     position.quantity += quantity;
     position.cost += payment;
     account.positions[code] = position;
   } else {
     account.cash += payment;
+    account.saleCash += payment;
     const remaining = position.quantity - quantity;
     if (remaining === 0) delete account.positions[code];
     else {
@@ -1466,6 +1486,30 @@ function labelCells(id) {
   }
 }
 
+function convertibleCash() {
+  return Math.min(account.saleCash,availableCash());
+}
+
+byId("coin-exchange").addEventListener("submit",event=>{
+  event.preventDefault();
+  if (!canChangeAccount()) return showToast("계좌 동기화 상태를 확인해 주세요.");
+  const input=byId("coin-quantity");
+  const quantity=input.valueAsNumber;
+  const payment=quantity*coinPrice;
+  if (!Number.isSafeInteger(quantity) || quantity<1 || !Number.isSafeInteger(payment) ||
+      !Number.isSafeInteger((account.coins+quantity)*coinPrice))
+    return showToast("코인 수량은 1개 이상의 정수로 입력해 주세요.");
+  if (payment>convertibleCash()) return showToast("환산할 수 있는 매도대금이 부족합니다.");
+  account.cash-=payment;
+  account.saleCash-=payment;
+  account.coins+=quantity;
+  input.value="";
+  saveAccount();
+  renderBalance();
+  renderOrderForm();
+  showToast(number.format(quantity)+"코인을 적립했습니다.",true);
+});
+
 function renderBalance() {
   let marketValue = 0;
   let invested = 0;
@@ -1486,7 +1530,7 @@ function renderBalance() {
 
   const result = marketValue - invested;
   // 입출금이 없는 모의 계좌에서는 보유 원가와 현금의 합에 실현손익만 반영된다.
-  const realized = account.cash + invested - initialCash;
+  const realized = account.cash + invested + account.coins*coinPrice - initialCash;
   for (const [id, value] of [["realized", realized], ["net-profit", realized + result]]) {
     byId(id).textContent = signedNumber.format(value);
     byId(id).className = directionClass(value);
@@ -1495,6 +1539,8 @@ function renderBalance() {
   labelCells("holdings");
   byId("equity").textContent = number.format(account.cash + marketValue);
   byId("cash").textContent = number.format(account.cash);
+  byId("coin-balance").textContent = number.format(account.coins)+" 코인";
+  byId("coin-cash").textContent = number.format(convertibleCash())+"원";
   byId("buying-power").textContent = number.format(availableCash());
   byId("market-value").textContent = number.format(marketValue);
   byId("unrealized").textContent = signedNumber.format(result);
