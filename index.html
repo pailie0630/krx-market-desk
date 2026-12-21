@@ -188,9 +188,14 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
   @media(max-width:365px){#symbol-code{display:none}.brand{gap:4px;font-size:14px}header{padding-inline:10px}.auth-bar{gap:2px}.account nav{font-size:12px}}
 }
 .news{margin:10px;padding:10px 14px;border-color:#2c5556;background:linear-gradient(110deg,#11282e,#111926 68%)}
-.news-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.news-top strong{display:flex;align-items:center;gap:7px;color:var(--mint);font-size:14px}
-.news-top strong::before{content:"";height:8px;width:8px;border-radius:50%;background:currentColor}
+.news-top{cursor:pointer;color:var(--mint);line-height:1.7}
+.news-top small{color:var(--dim);margin-left:8px}
+#news-popup{position:fixed;z-index:19;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:min(370px,calc(100% - 24px));box-sizing:border-box;padding:12px 54px 14px 16px;border:1px solid #42616b;border-left:4px solid var(--mint);border-radius:12px;background:#152333;color:#f2f6fa;box-shadow:0 6px 24px #0007;overflow-wrap:anywhere}
+#news-popup small{display:block;color:var(--dim);margin-bottom:4px}
+#news-popup strong{display:block;font-size:16px;line-height:1.45;margin-top:4px}
+#news-popup button{position:absolute;right:3px;top:3px;width:44px;height:44px;background:transparent;border:0;color:var(--dim);font-size:22px}
+@keyframes bulletin-in{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){#news-popup:not([hidden]){animation:bulletin-in .2s ease-out}}
 #news-feed{margin:0;padding:0;list-style:none}
 #news-feed li{margin-top:9px;padding-top:10px;border-top:1px solid #2b424e}
 #news-feed summary{cursor:pointer;line-height:1.7;overflow-wrap:anywhere;word-break:keep-all}
@@ -201,18 +206,17 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 #news-feed button{font-size:12px}
 @media(max-width:700px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
   .news{padding:6px 11px 9px}
-  .news-top{gap:4px}
-  #news-status{order:3;width:100%}
-  #news-feed summary{min-height:44px}
-  body:not([data-screen=market]) .news:not(.has-event){display:none}
-  body:not([data-screen=market]) .news-top,body:not([data-screen=market]) #news-feed li:not(:first-child){display:none}
-  body:not([data-screen=market]) #news-feed li{margin:0;padding:0;border:0}
-  body:not([data-screen=market]) #news-feed summary::before{content:"가상 속보 · ";color:var(--mint)}
+  #news-feed summary,.news-top{min-height:44px;align-content:center}
+  body:not([data-screen=market]) .news{display:none}
 }
 </style>
 </head>
 <body data-screen="market">
 <div id="toast" role="alert" hidden></div>
+<div id="news-popup" role="region" aria-label="가상 속보 알림" hidden>
+<div role="status" aria-atomic="true"><small>가상 시장 속보</small><b id="popup-impact"></b><strong id="popup-headline"></strong></div>
+<button type="button" id="dismiss-news" aria-label="속보 알림 닫기">×</button>
+</div>
 <header>
 <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>마켓 데스크 <span class="badge">모의투자</span></div>
 <h1><span id="symbol-name">성민전자</span> <small id="symbol-code">005930</small><select id="pick-stock" aria-label="종목 변경"></select></h1>
@@ -244,11 +248,9 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 </form>
 </dialog>
 <section class="news" aria-label="가상 시장 속보">
-<div class="news-top">
-<strong>가상 시장 속보</strong>
-<small id="news-status" role="status">5분마다 25% 확률 · 최근 속보 3건</small>
-</div>
-<ol id="news-feed" aria-live="polite"></ol>
+<details><summary class="news-top"><strong>최근 속보</strong><small>5분마다 10% 확률</small></summary>
+<p id="no-news">오늘은 아직 발생한 사건이 없습니다.</p>
+<ol id="news-feed"></ol></details>
 </section>
 <main>
 <section class="watch">
@@ -799,7 +801,8 @@ function rewindDay(date) {
   nextEvent=0;
   lastNewsId=-1;
   newsFeed.replaceChildren();
-  newsFeed.closest("section").classList.remove("has-event");
+  byId("no-news").hidden=false;
+  hideBulletin();
   eventQueue=scheduleBulletins(dayStart);
   for (const stock of stocks) {
     stock.seed=marketSample(Math.floor(dayStart/86400000)*1000000+Number(stock.code));
@@ -816,6 +819,7 @@ function advanceMarket(now,force=false) {
   if (fresh) rewindDay(date);
   const target=Math.floor((now-dayStart)/1000);
   if (target===marketSecond) return false;
+  const live = !fresh && !marketStarting && !document.hidden && target-marketSecond<=3;
   // Replay missed ticks after a background pause, including scheduled price shocks.
   while (marketSecond<target) {
     marketSecond++;
@@ -827,7 +831,7 @@ function advanceMarket(now,force=false) {
         recordTrade(stock,candidate,10+(sample>>>16)%491);
     }
     while (nextEvent<eventQueue.length && eventQueue[nextEvent].time<=dayStart+marketSecond*1000)
-      applyNews(eventQueue[nextEvent++]);
+      applyNews(eventQueue[nextEvent++],live);
   }
   byId("market-time").textContent=new Date(now+32400000).toISOString().slice(11,19)+" KST";
   if (fresh && (chart||localCanvas)) loadStockChart(selectedStock);
@@ -981,7 +985,7 @@ function scheduleBulletins(start) {
   for (let minute = 5; minute < 1440; minute += 5) {
     const time = start + minute * 60000;
     const id = time / 60000;
-    if (marketSample(id * 2) % 4 !== 0) continue;
+    if (marketSample(id * 2) % 10 !== 0) continue;
     if (!remaining) remaining = entries.length;
     const index = marketSample(id * 2 + 1) % remaining;
     const article = entries[index];
@@ -994,8 +998,27 @@ function scheduleBulletins(start) {
 }
 
 const newsFeed = byId("news-feed");
+const newsPopup = byId("news-popup");
+let popupTimer;
+let lastAlertId = -1;
+function hideBulletin() {
+  clearTimeout(popupTimer);
+  newsPopup.hidden=true;
+}
+byId("dismiss-news").addEventListener("click",hideBulletin);
+document.addEventListener("visibilitychange",()=>{ if (document.hidden) hideBulletin(); });
+function showBulletin(event,impact) {
+  if (event.id<=lastAlertId) return;
+  lastAlertId=event.id;
+  clearTimeout(popupTimer);
+  newsPopup.hidden=false;
+  byId("popup-impact").className=impact.className;
+  byId("popup-impact").textContent=impact.textContent;
+  byId("popup-headline").textContent=event.title;
+  popupTimer=setTimeout(hideBulletin,8000);
+}
 let lastNewsId = -1;
-function applyNews(event) {
+function applyNews(event,live) {
   if (event.id<=lastNewsId) return false;
   const stock = stockByCode.get(event.code);
   lastNewsId = event.id;
@@ -1035,7 +1058,8 @@ function applyNews(event) {
   li.append(details);
   newsFeed.prepend(li);
   if (newsFeed.children.length>3) newsFeed.lastElementChild.remove();
-  newsFeed.closest("section").classList.add("has-event");
+  byId("no-news").hidden=true;
+  if (live) showBulletin(event,badge);
   return true;
 }
 
