@@ -231,6 +231,21 @@ body[data-board]>:is(header,main,nav,footer,.news,#sync-notice){display:none}
 body[data-board] #news-popup{width:min(710px,calc(100% - 24px));font-size:clamp(18px,2vw,34px);padding:20px 54px 20px 22px}
 body[data-board] #news-popup strong{font-size:1.2em}
 @media(max-width:850px){.board-grid{grid-template-columns:1fr}}
+@media(min-width:1050px){
+  #market-board{box-sizing:border-box;height:100dvh;padding:12px 18px;display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,23px)}
+  .board-heading{margin-bottom:10px}
+  .board-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(240px,20vw);grid-template-rows:minmax(0,1fr);gap:12px}
+  .board-grid>section{padding:10px;min-height:0}
+  .board-grid h2{margin-bottom:8px}
+  .board-grid>section:first-child{display:flex;flex-direction:column}
+  #board-quotes{flex:1;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+  .board-quote{display:flex;flex-direction:column;min-height:0;padding:7px}
+  .board-quote p{margin:3px 0}
+  .board-plot{flex:1;min-height:0;height:auto;position:relative}
+  .board-plot canvas.local-chart{position:absolute;inset:0;height:100%}
+  .board-grid table{font-size:clamp(12px,1.05vw,19px);line-height:1.25}
+  .board-grid th,.board-grid td{padding:.36em .22em}
+}
 </style>
 </head>
 <body data-screen="market">
