@@ -219,6 +219,10 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 .board-grid section{padding:clamp(10px,2vw,30px);overflow:auto}
 .board-grid h2{font-size:1em;margin:0 0 16px;color:var(--mint)}
 .board-grid th,.board-grid td{padding:.75em .3em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.board-grid small{display:block;color:var(--dim);font-size:.65em;margin-top:4px}
+.board-volume{display:block;margin:5px 0 0 auto;width: min(100%,8ch);height:7px;accent-color:var(--mint)}
+.board-grid th:first-child,.board-grid td:first-child{text-align:left}
+.board-grid td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
 body[data-board]>:is(header,main,nav,footer,.news,#sync-notice){display:none}
 body[data-board] #news-popup{width:min(710px,calc(100% - 24px));font-size:clamp(18px,2vw,34px);padding:20px 54px 20px 22px}
 body[data-board] #news-popup strong{font-size:1.2em}
@@ -229,8 +233,8 @@ body[data-board] #news-popup strong{font-size:1.2em}
 <div id="market-board" hidden>
 <div class="board-heading"><h1>마켓 데스크 전광판</h1><time id="board-clock"></time><a class="board-link" href="./">거래 화면</a></div>
 <div class="board-grid">
-<section><h2>종목별 시세</h2><table><thead><tr><th>종목</th><th>시가</th><th>현재가</th><th>거래량</th></tr></thead><tbody id="board-quotes"></tbody></table></section>
-<section><h2>모의계좌 현금 순위</h2><p id="board-rank-status" role="status">순위 불러오는 중</p><table><thead><tr><th>순위</th><th>보유 현금</th></tr></thead><tbody id="board-ranks"></tbody></table></section>
+<section><h2>종목별 시세</h2><table><thead><tr><th>종목</th><th>현재가 · 등락</th><th>시가 · 고가 · 저가</th><th>거래량</th></tr></thead><tbody id="board-quotes"></tbody></table></section>
+<section><h2>모의계좌 현금 순위</h2><p id="board-rank-status" role="status">순위 불러오는 중</p><table><thead><tr><th>순위</th><th>아이디</th><th>보유 현금</th></tr></thead><tbody id="board-ranks"></tbody></table></section>
 </div></div>
 <div id="toast" role="alert" hidden></div>
 <div id="news-popup" role="region" aria-label="가상 속보 알림" hidden>
@@ -1861,14 +1865,35 @@ byId("sign-out").addEventListener("click", async () => {
 
 function renderBoardQuotes() {
   byId("board-clock").textContent=byId("market-time").textContent;
+  const maxVolume=Math.max(...stocks.map(stock=>stock.volume));
   byId("board-quotes").replaceChildren(...stocks.map(stock=>{
     const row=document.createElement("tr");
-    row.insertCell().textContent=stock.name;
-    row.insertCell().textContent=number.format(stock.openingPrice)+"원";
+    const label=row.insertCell();
+    label.textContent=stock.name;
+    const code=document.createElement("small");
+    code.textContent=stock.code;
+    label.append(code);
+    const change=stock.price-stock.previousClose;
     const price=row.insertCell();
     price.textContent=number.format(stock.price)+"원";
-    price.className=directionClass(stock.price-stock.openingPrice);
-    row.insertCell().textContent=number.format(stock.volume)+"주";
+    price.className=directionClass(change);
+    const delta=document.createElement("div");
+    const sign=change>0?"▲ ":change<0?"▼ ":"– ";
+    delta.textContent=sign+number.format(Math.abs(change))+" · "+percent.format(change/stock.previousClose);
+    price.append(delta);
+    const range=row.insertCell();
+    range.textContent="시 "+number.format(stock.openingPrice);
+    const highLow=document.createElement("small");
+    highLow.textContent="고 "+number.format(stock.liveCandle.high)+" · 저 "+number.format(stock.liveCandle.low);
+    range.append(highLow);
+    const volume=row.insertCell();
+    volume.textContent=number.format(stock.volume)+"주";
+    const bar=document.createElement("progress");
+    bar.className="board-volume";
+    bar.max=maxVolume;
+    bar.value=stock.volume;
+    bar.setAttribute("aria-label","종목 중 최대 거래량 대비 "+stock.name+" 거래량");
+    volume.append(bar);
     return row;
   }));
 }
@@ -1878,14 +1903,15 @@ async function refreshBoardRanks() {
   try {
     const url=document.querySelector('meta[name="supabase-url"]').content;
     const apikey=document.querySelector('meta[name="supabase-publishable-key"]').content;
-    const response=await fetch(url+"/rest/v1/rpc/krx_cash_ranks",{
+    const response=await fetch(url+"/rest/v1/rpc/krx_named_cash_ranks",{
       headers:{apikey},cache:"no-store",signal:AbortSignal.timeout(5000)
     });
     if (!response.ok) throw Error("rank");
     const ranks=await response.json();
-    byId("board-ranks").replaceChildren(...ranks.map(({place,cash})=>{
+    byId("board-ranks").replaceChildren(...ranks.map(({place,username,cash})=>{
       const row=document.createElement("tr");
       row.insertCell().textContent=place+"위";
+      row.insertCell().textContent=username;
       row.insertCell().textContent=number.format(cash)+"원";
       return row;
     }));
