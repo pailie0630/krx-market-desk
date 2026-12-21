@@ -220,9 +220,13 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 .board-grid h2{font-size:1em;margin:0 0 16px;color:var(--mint)}
 .board-grid th,.board-grid td{padding:.75em .3em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .board-grid small{display:block;color:var(--dim);font-size:.65em;margin-top:4px}
-.board-volume{display:block;margin:5px 0 0 auto;width: min(100%,8ch);height:7px;accent-color:var(--mint)}
 .board-grid th:first-child,.board-grid td:first-child{text-align:left}
 .board-grid td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+#board-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.board-quote{padding:12px;overflow:hidden}
+.board-quote h3{margin:0;font-size:.9em}
+.board-quote p{margin:5px 0;font-size:.66em;font-variant-numeric:tabular-nums}
+.board-plot,.board-plot canvas.local-chart{width:100%;height:clamp(220px,26vh,380px);display:block}
 body[data-board]>:is(header,main,nav,footer,.news,#sync-notice){display:none}
 body[data-board] #news-popup{width:min(710px,calc(100% - 24px));font-size:clamp(18px,2vw,34px);padding:20px 54px 20px 22px}
 body[data-board] #news-popup strong{font-size:1.2em}
@@ -233,7 +237,7 @@ body[data-board] #news-popup strong{font-size:1.2em}
 <div id="market-board" hidden>
 <div class="board-heading"><h1>마켓 데스크 전광판</h1><time id="board-clock"></time><a class="board-link" href="./">거래 화면</a></div>
 <div class="board-grid">
-<section><h2>종목별 시세</h2><table><thead><tr><th>종목</th><th>현재가 · 등락</th><th>시가 · 고가 · 저가</th><th>거래량</th></tr></thead><tbody id="board-quotes"></tbody></table></section>
+<section><h2>종목별 일봉 · 거래량</h2><div id="board-quotes"></div></section>
 <section><h2>모의계좌 현금 순위</h2><p id="board-rank-status" role="status">순위 불러오는 중</p><table><thead><tr><th>순위</th><th>아이디</th><th>보유 현금</th></tr></thead><tbody id="board-ranks"></tbody></table></section>
 </div></div>
 <div id="toast" role="alert" hidden></div>
@@ -634,19 +638,19 @@ function volumePoint(candle) {
 }
 
 // 외부 차트가 로드되지 않아도 동일한 가상 일봉과 거래량을 표시한다.
-function drawLocalChart() {
-  const width = localCanvas.clientWidth;
-  const height = localCanvas.clientHeight;
+function drawLocalChart(canvas=localCanvas, stock=selectedStock) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
   if (width < 100 || height < 100) return;
   const scale = window.devicePixelRatio || 1;
-  localCanvas.width = Math.round(width * scale);
-  localCanvas.height = Math.round(height * scale);
-  const ctx = localCanvas.getContext("2d");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
   ctx.font = '11px system-ui, "Malgun Gothic", sans-serif';
   const right = width - 68;
   const base = height - 26;
-  const candles = selectedStock.history.concat(selectedStock.liveCandle).slice(-Math.floor(right / 7));
+  const candles = stock.history.concat(stock.liveCandle).slice(-Math.max(1,Math.floor(right / 7)));
   const step = (right - 8) / candles.length;
   const max = Math.max(...candles.map(c => c.high));
   const min = Math.min(...candles.map(c => c.low));
@@ -691,13 +695,19 @@ function initializeChart() {
     localCanvas.className = "local-chart";
     chartStatus.replaceWith(localCanvas);
     byId("chart-mode").textContent = "모의 일봉 · 기본 차트";
-    new ResizeObserver(drawLocalChart).observe(chartContainer);
+    new ResizeObserver(()=>drawLocalChart()).observe(chartContainer);
     loadStockChart(selectedStock);
     return;
   }
 
   chartStatus.remove();
-  chart = library.createChart(chartContainer, {
+  ({chart,candleSeries,volumeSeries}=createMarketChart(chartContainer));
+  loadStockChart(selectedStock);
+}
+
+function createMarketChart(container) {
+  const library=window.LightweightCharts;
+  const chart = library.createChart(container, {
     autoSize: true,
     handleScroll: { vertTouchDrag: false },
     layout: {
@@ -720,7 +730,7 @@ function initializeChart() {
     localization: { locale: "ko-KR" }
   });
 
-  volumeSeries = chart.addSeries(library.HistogramSeries, {
+  const volumeSeries = chart.addSeries(library.HistogramSeries, {
     priceScaleId: "volume",
     priceFormat: { type: "volume" },
     priceLineVisible: false,
@@ -730,7 +740,7 @@ function initializeChart() {
     scaleMargins: { top: 0.76, bottom: 0.02 }
   });
 
-  candleSeries = chart.addSeries(library.CandlestickSeries, {
+  const candleSeries = chart.addSeries(library.CandlestickSeries, {
     upColor: candleUp,
     downColor: candleDown,
     borderUpColor: candleUp,
@@ -740,7 +750,7 @@ function initializeChart() {
     priceFormat: { type: "price", precision: 0, minMove: 1 }
   });
 
-  loadStockChart(selectedStock);
+  return {chart,candleSeries,volumeSeries};
 }
 
 function loadStockChart(stock) {
@@ -1863,39 +1873,60 @@ byId("sign-out").addEventListener("click", async () => {
   }
 });
 
+const boardCharts = [];
+function initializeBoardCharts() {
+  const grid=byId("board-quotes");
+  for (const stock of stocks) {
+    const card=document.createElement("article");
+    card.className="board-quote";
+    const title=document.createElement("h3");
+    title.textContent=stock.name+" · "+stock.code;
+    const stats=document.createElement("p");
+    const plot=document.createElement("div");
+    plot.className="board-plot";
+    plot.setAttribute("role","img");
+    plot.setAttribute("aria-label",stock.name+" 일봉과 거래량 차트");
+    card.append(title,stats,plot);
+    grid.append(card);
+    const entry={stock,stats};
+    if (window.LightweightCharts) {
+      Object.assign(entry,createMarketChart(plot));
+    } else {
+      entry.canvas=document.createElement("canvas");
+      entry.canvas.className="local-chart";
+      plot.append(entry.canvas);
+      new ResizeObserver(()=>drawLocalChart(entry.canvas,stock)).observe(plot);
+    }
+    boardCharts.push(entry);
+  }
+  renderBoardQuotes();
+}
+
 function renderBoardQuotes() {
   byId("board-clock").textContent=byId("market-time").textContent;
-  const maxVolume=Math.max(...stocks.map(stock=>stock.volume));
-  byId("board-quotes").replaceChildren(...stocks.map(stock=>{
-    const row=document.createElement("tr");
-    const label=row.insertCell();
-    label.textContent=stock.name;
-    const code=document.createElement("small");
-    code.textContent=stock.code;
-    label.append(code);
+  for (const entry of boardCharts) {
+    const {stock,stats,canvas,chart,candleSeries,volumeSeries}=entry;
+    const live=stock.liveCandle;
     const change=stock.price-stock.previousClose;
-    const price=row.insertCell();
-    price.textContent=number.format(stock.price)+"원";
+    const price=document.createElement("b");
     price.className=directionClass(change);
-    const delta=document.createElement("div");
-    const sign=change>0?"▲ ":change<0?"▼ ":"– ";
-    delta.textContent=sign+number.format(Math.abs(change))+" · "+percent.format(change/stock.previousClose);
-    price.append(delta);
-    const range=row.insertCell();
-    range.textContent="시 "+number.format(stock.openingPrice);
-    const highLow=document.createElement("small");
-    highLow.textContent="고 "+number.format(stock.liveCandle.high)+" · 저 "+number.format(stock.liveCandle.low);
-    range.append(highLow);
-    const volume=row.insertCell();
-    volume.textContent=number.format(stock.volume)+"주";
-    const bar=document.createElement("progress");
-    bar.className="board-volume";
-    bar.max=maxVolume;
-    bar.value=stock.volume;
-    bar.setAttribute("aria-label","종목 중 최대 거래량 대비 "+stock.name+" 거래량");
-    volume.append(bar);
-    return row;
-  }));
+    price.textContent=number.format(stock.price)+" "+percent.format(change/stock.previousClose);
+    stats.replaceChildren(
+      "시가 "+number.format(live.open)+" · 고가 "+number.format(live.high)+" · 저가 "+number.format(live.low)+" · 현재가 ",
+      price," · 거래량 "+number.format(live.volume)+"주");
+    if (canvas) {
+      drawLocalChart(canvas,stock);
+    } else if (entry.history!==stock.history) {
+      entry.history=stock.history;
+      const candles=stock.history.concat(live);
+      candleSeries.setData(candles.map(candlePoint));
+      volumeSeries.setData(candles.map(volumePoint));
+      chart.timeScale().fitContent();
+    } else {
+      candleSeries.update(candlePoint(live));
+      volumeSeries.update(volumePoint(live));
+    }
+  }
 }
 
 async function refreshBoardRanks() {
@@ -1928,7 +1959,7 @@ async function refreshBoardRanks() {
 
 advanceMarket(marketNow());
 if (boardMode) {
-  renderBoardQuotes();
+  document.addEventListener("DOMContentLoaded", initializeBoardCharts, { once:true });
   void refreshBoardRanks();
 }
 orderPrice.value=selectedStock.price;
