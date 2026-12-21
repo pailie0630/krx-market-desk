@@ -374,7 +374,7 @@ body[data-board] #news-popup strong{font-size:1.2em}
 <div><small>보유 수익률</small><b id="return-rate"></b></div>
 </div>
 <form id="coin-exchange" class="history-tools">
-<div><strong id="coin-balance">0 코인</strong><br><small>1코인 = 1,000만 원 · 환산 가능 매도대금 <span id="coin-cash">0원</span></small></div>
+<div><small>장난감 코인 1개 = 모의 예수금 1,000만 원</small><br><small>환산 가능 매도대금 <span id="coin-cash">0원</span></small></div>
 <label>환산할 코인 수 <input id="coin-quantity" type="number" min="1" step="1" inputmode="numeric" required style="width:7em"></label>
 <button type="submit">코인으로 환산</button>
 </form>
@@ -1507,7 +1507,7 @@ byId("coin-exchange").addEventListener("submit",event=>{
   saveAccount();
   renderBalance();
   renderOrderForm();
-  showToast(number.format(quantity)+"코인을 적립했습니다.",true);
+  showToast("장난감 코인 "+number.format(quantity)+"개분을 환산했습니다.",true);
 });
 
 function renderBalance() {
@@ -1539,7 +1539,6 @@ function renderBalance() {
   labelCells("holdings");
   byId("equity").textContent = number.format(account.cash + marketValue);
   byId("cash").textContent = number.format(account.cash);
-  byId("coin-balance").textContent = number.format(account.coins)+" 코인";
   byId("coin-cash").textContent = number.format(convertibleCash())+"원";
   byId("buying-power").textContent = number.format(availableCash());
   byId("market-value").textContent = number.format(marketValue);
