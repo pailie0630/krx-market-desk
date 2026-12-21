@@ -187,6 +187,32 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
   #open-orders td:last-child{grid-column:1/-1}
   @media(max-width:365px){#symbol-code{display:none}.brand{gap:4px;font-size:14px}header{padding-inline:10px}.auth-bar{gap:2px}.account nav{font-size:12px}}
 }
+.news{margin:10px;padding:10px 14px;border-color:#2c5556;background:linear-gradient(110deg,#11282e,#111926 68%)}
+.news-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.news-top strong{display:flex;align-items:center;gap:7px;color:var(--mint);font-size:14px}
+.news-top strong::before{content:"";height:8px;width:8px;border-radius:50%;background:currentColor}
+#news-toggle{margin-left:auto;font-weight:650}
+#news-toggle[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+#news-feed{margin:0;padding:0;list-style:none}
+#news-feed li{margin-top:9px;padding-top:10px;border-top:1px solid #2b424e}
+#news-feed summary{cursor:pointer;line-height:1.7;overflow-wrap:anywhere;word-break:keep-all}
+#news-feed summary b{margin-right:10px}
+#news-feed p{margin:5px 0;word-break:keep-all;overflow-wrap:anywhere}
+#news-feed .row{gap:8px;flex-wrap:wrap}
+#news-feed .row small{margin-right:auto}
+#news-feed button{font-size:12px}
+#news-note{color:#ffcd92;margin-top:6px}
+@media(max-width:700px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
+  .news{padding:6px 11px 9px}
+  .news-top{gap:4px}
+  #news-status{order:3;width:100%}
+  #news-toggle{border:0;background:none;font-size:13px;padding:0 4px}
+  #news-feed summary{min-height:44px}
+  body:not([data-screen=market]) .news:not(.has-event){display:none}
+  body:not([data-screen=market]) .news-top,body:not([data-screen=market]) #news-feed li:not(:first-child){display:none}
+  body:not([data-screen=market]) #news-feed li{margin:0;padding:0;border:0}
+  body:not([data-screen=market]) #news-feed summary::before{content:"가상 속보 · ";color:var(--mint)}
+}
 </style>
 </head>
 <body data-screen="market">
@@ -221,9 +247,18 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 </div>
 </form>
 </dialog>
+<section class="news" aria-label="가상 시장 속보">
+<div class="news-top">
+<strong>AI 가상 속보</strong>
+<small id="news-status" role="status">시세 서버 확인 중</small>
+<button type="button" id="news-toggle" aria-pressed="false">자동 속보 켜기</button>
+</div>
+<p id="news-note" hidden role="status"></p>
+<ol id="news-feed" aria-live="polite"></ol>
+</section>
 <main>
 <section class="watch">
-<h2>관심종목 <small id="symbol-count" class="end"></small></h2>
+<h2>관심종목 <small id="symbol-count" class="end"></small><small id="market-time" title="한국 시간 기준 모의 시세"></small></h2>
 <table><thead><tr><th>종목명</th><th>현재가</th><th>등락률</th></tr></thead>
 <tbody id="watchlist"></tbody></table>
 </section>
@@ -382,12 +417,15 @@ const depth = 5;
 const historyLength = 50;
 const candleUp = "#ef4444";
 const candleDown = "#3b82f6";
-const sessionDate = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Asia/Seoul",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit"
-}).format(new Date());
+const seoulDay = ms => new Date(ms + 32400000).toISOString().slice(0,10);
+let sessionDate = "";
+let clockOffset = 0;
+const marketNow = () => Date.now()+clockOffset;
+let marketSecond = -1;
+let dayStart = 0;
+let eventQueue = [];
+let nextEvent = 0;
+let marketStarting = location.protocol === "https:";
 let selectedStock = stocks[0];
 let chart;
 let localCanvas;
@@ -417,15 +455,8 @@ let localUnreadable = false;
 let account = loadAccount();
 
 for (const stock of stocks) {
-  stock.history = makeHistory(stock);
-  stock.liveCandle = {
-    time: sessionDate,
-    open: stock.previousClose,
-    high: Math.max(stock.previousClose, stock.price),
-    low: Math.min(stock.previousClose, stock.price),
-    close: stock.price,
-    volume: stock.volume
-  };
+  stock.openingPrice=stock.price;
+  stock.openingVolume=stock.volume;
 }
 
 const phoneNav = document.querySelector(".phone-nav");
@@ -521,8 +552,11 @@ function renderHeader(stock) {
   symbolVolume.textContent = number.format(stock.volume);
 }
 
-function randomInt(min, max) {
-  return min + Math.floor(Math.random() * (max - min + 1));
+// Each simulated second is independent of the browser's timer and random state.
+function marketSample(seed) {
+  let n = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+  return (n ^ (n >>> 16)) >>> 0;
 }
 
 function moveByTicks(price, ticks) {
@@ -534,6 +568,8 @@ function moveByTicks(price, ticks) {
 }
 
 function makeHistory(stock) {
+  let seed=stock.seed;
+  const randomInt=(lo,hi)=>lo+marketSample(seed++)%(hi-lo+1);
   const day = new Date(`${sessionDate}T00:00:00Z`);
   const history = [];
   let close = stock.previousClose;
@@ -705,7 +741,7 @@ function makeQuoteLevels(stock, direction) {
   return Array.from({ length: depth }, () => {
     price = nextPrice(price, direction);
     if (price < stock.lowerLimit || price > stock.upperLimit) return null;
-    return { price, quantity: randomInt(100, 5_000) };
+    return { price, quantity: 100+marketSample(stock.seed+marketSecond*103+direction*price)%4901 };
   });
 }
 
@@ -742,25 +778,255 @@ function renderMarket() {
   renderBalance();
 }
 
-function simulateTick() {
-  for (const stock of stocks) {
-    const candidate = nextPrice(stock.price, randomInt(0, 1) === 0 ? -1 : 1);
-    if (candidate < stock.lowerLimit || candidate > stock.upperLimit) continue;
-    stock.price = candidate;
-    stock.volume += randomInt(10, 500);
+function recordTrade(stock, candidate, volume) {
+  stock.price = candidate;
+  stock.volume += volume;
+  const candle = stock.liveCandle;
+  candle.high = Math.max(candle.high, candidate);
+  candle.low = Math.min(candle.low, candidate);
+  candle.close = candidate;
+  candle.volume = stock.volume;
+}
 
-    const candle = stock.liveCandle;
-    candle.high = Math.max(candle.high, candidate);
-    candle.low = Math.min(candle.low, candidate);
-    candle.close = candidate;
-    candle.volume = stock.volume;
-  }
+function refreshTrades() {
   processPendingOrders();
   renderMarket();
   if (localCanvas) drawLocalChart();
   if (chart) {
     candleSeries.update(candlePoint(selectedStock.liveCandle));
     volumeSeries.update(volumePoint(selectedStock.liveCandle));
+  }
+}
+
+function rewindDay(date) {
+  sessionDate=date;
+  dayStart=Date.parse(date+"T00:00:00+09:00");
+  marketSecond=-1;
+  nextEvent=0;
+  lastNewsId=-1;
+  newsFeed.replaceChildren();
+  newsFeed.closest("section").classList.remove("has-event");
+  eventQueue=eventQueue.filter(e=>e.time>=dayStart);
+  for (const stock of stocks) {
+    stock.seed=marketSample(Math.floor(dayStart/86400000)*1000000+Number(stock.code));
+    stock.anchor=stock.price=stock.openingPrice;
+    stock.volume=stock.openingVolume;
+    stock.history=makeHistory(stock);
+    stock.liveCandle={time:date,open:stock.price,close:stock.price,high:stock.price,low:stock.price,volume:stock.volume};
+  }
+}
+
+function advanceMarket(now,force=false) {
+  const date=seoulDay(now);
+  const fresh=force || date!==sessionDate || now<dayStart+marketSecond*1000;
+  if (fresh) rewindDay(date);
+  const target=Math.floor((now-dayStart)/1000);
+  if (target===marketSecond) return false;
+  // Replay missed ticks after a background pause, including scheduled price shocks.
+  while (marketSecond<target) {
+    marketSecond++;
+    if (marketSecond>0) for (const stock of stocks) {
+      const sample=marketSample(stock.seed+marketSecond);
+      const bias=Math.max(-0.25,Math.min(0.25,(stock.anchor-stock.price)/stock.anchor*2));
+      const candidate=nextPrice(stock.price,(sample&65535)<(0.5+bias)*65536?1:-1);
+      if (candidate>=stock.lowerLimit && candidate<=stock.upperLimit)
+        recordTrade(stock,candidate,10+(sample>>>16)%491);
+    }
+    while (nextEvent<eventQueue.length && eventQueue[nextEvent].time<=dayStart+marketSecond*1000)
+      applyNews(eventQueue[nextEvent++]);
+  }
+  byId("market-time").textContent=new Date(now+32400000).toISOString().slice(11,19)+" KST";
+  if (fresh && (chart||localCanvas)) loadStockChart(selectedStock);
+  return true;
+}
+
+function simulateTick() {
+  if (advanceMarket(marketNow())) refreshTrades();
+}
+
+function mergeEvents(events) {
+  if (!Array.isArray(events)) return;
+  let rewind=false;
+  for (const event of events) {
+    if (!validNews(event) || event.time<dayStart || event.time>marketNow()+180000 ||
+        eventQueue.some(other=>other.id===event.id)) continue;
+    eventQueue.push(event);
+    if (event.time<=dayStart+marketSecond*1000) rewind=true;
+  }
+  eventQueue.sort((a,b)=>a.time-b.time || a.id-b.id);
+  if (advanceMarket(marketNow(),rewind)) refreshTrades();
+}
+
+const newsToggle = byId("news-toggle");
+const newsStatus = byId("news-status");
+const newsNote = byId("news-note");
+const newsFeed = byId("news-feed");
+const newsIdle = "로그인 후 생성에 참여할 수 있습니다. 발생한 사건은 모든 기기에 반영됩니다.";
+let newsAvailable=false;
+let newsSession = null;
+let lastNewsId = -1;
+function stopNews(note = "") {
+  if (newsSession) clearTimeout(newsSession.timer);
+  newsSession = null;
+  newsToggle.setAttribute("aria-pressed","false");
+  newsToggle.textContent = "자동 생성 참여";
+  newsToggle.hidden = !newsAvailable;
+  newsStatus.textContent = !newsAvailable ? "AI 연결 준비 중 · 기본 모의 시세 적용" :
+    cloudAccount ? "참여자 접속 시 매분 25% 확률 · 하루 최대 30건" : newsIdle;
+  newsNote.textContent = note;
+  newsNote.hidden = !note;
+}
+
+function validNews(event) {
+  if (!stockByCode.has(event?.code) || !Number.isSafeInteger(event.id) || event.id<0 ||
+      !Number.isSafeInteger(event.time) ||
+      ![5,10,17].includes(Math.abs(event.move)) || !Number.isInteger(event.move) ||
+      typeof event.title!=="string" || !event.title.trim() || event.title.length>48 ||
+      typeof event.story!=="string" || !event.story.trim() || event.story.length>160) return false;
+  return true;
+}
+function applyNews(event) {
+  if (!validNews(event) || event.id<=lastNewsId) return false;
+  const stock = stockByCode.get(event.code);
+  lastNewsId = event.id;
+  const before = stock.price;
+  const target = before*(100+event.move)/100;
+  const tick = getTickSize(target);
+  const price = Math.max(stock.lowerLimit,Math.min(stock.upperLimit,Math.round(target/tick)*tick));
+  const volume = (1500+marketSample(event.id)%3501)*Math.abs(event.move);
+  recordTrade(stock,price,volume);
+  stock.anchor=price;
+  const li = document.createElement("li");
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  const badge = document.createElement("b");
+  badge.className = directionClass(price-before);
+  badge.textContent = stock.name+" · "+(event.move>0?"호재 ":"악재 ")+percent.format((price-before)/before);
+  summary.append(badge,document.createTextNode(event.title));
+  const story = document.createElement("p");
+  story.textContent = event.story;
+  const meta = document.createElement("div");
+  meta.className = "row";
+  const fact = document.createElement("small");
+  fact.textContent = orderTime.format(event.time)+" · "+number.format(before)+" → "+number.format(price)
+    +"원 · 거래량 +"+number.format(volume)+"주"+(price===stock.lowerLimit || price===stock.upperLimit?" · 가격 제한 도달":"");
+  const jump = document.createElement("button");
+  jump.type = "button";
+  jump.textContent = stock.name+" 차트 보기";
+  jump.addEventListener("click",()=>{
+    chooseStock(stock);
+    if (phoneNav.offsetHeight) changeView("market");
+    document.querySelector(".chart").scrollIntoView({block:"nearest"});
+  });
+  meta.append(fact,jump);
+  details.append(summary,story,meta);
+  details.open = !phoneNav.offsetHeight || document.body.dataset.screen==="market";
+  for (const previous of newsFeed.querySelectorAll("details")) previous.open=false;
+  li.append(details);
+  newsFeed.prepend(li);
+  if (newsFeed.children.length>3) newsFeed.lastElementChild.remove();
+  newsFeed.closest("section").classList.add("has-event");
+  return true;
+}
+
+async function pollNews(session) {
+  if (session!==newsSession || session.account!==cloudAccount || session.busy) return;
+  clearTimeout(session.timer);
+  if (document.hidden || !canChangeAccount() || !navigator.onLine) {
+    newsStatus.textContent = "화면과 계좌가 준비되면 다시 확인합니다.";
+    session.timer=setTimeout(()=>pollNews(session),15000);
+    return;
+  }
+  session.busy=true;
+  let delay=20000;
+  try {
+    const {data,error}=await backend.functions.invoke("krx-news",{body:{},signal:AbortSignal.timeout(42000)});
+    if (session!==newsSession || session.account!==cloudAccount) return;
+    if (error) {
+      if (error.context?.status===404) return stopNews("속보 서버 준비 중입니다. 일반 모의 시세는 계속됩니다.");
+      if (error.context?.status===401) return stopNews("로그인 상태를 확인해 주세요.");
+      throw error;
+    }
+    if (data?.status==="disabled") return stopNews("관리자가 OpenAI 연결을 완료하면 사용할 수 있습니다.");
+    if (data?.status==="login") return stopNews("이메일 인증과 로그인을 확인해 주세요.");
+    if (!data || !["published","quiet","writing","limit","unavailable"].includes(data.status)) throw Error("response");
+    if (data.event) mergeEvents([data.event]);
+    if (data.status==="limit") return stopNews("오늘의 생성 한도에 도달했습니다. 한국 시간 자정 이후 다시 켜 주세요.");
+    if (data.status==="unavailable") return stopNews("속보 생성에 실패했습니다. 일반 모의 시세는 계속됩니다.");
+    newsStatus.textContent = data.status==="writing"?"AI가 가상 사건을 작성하고 있습니다.":"자동 속보 켜짐 · 매분 25% 확률 · 가상 사건만 표시";
+    if (data.status==="writing") delay=5000;
+    session.failures=0;
+  } catch {
+    if (session!==newsSession) return;
+    if (++session.failures>=2) return stopNews("속보 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    newsStatus.textContent="속보 서버 연결을 다시 시도합니다.";
+  } finally {
+    session.busy=false;
+    if (session===newsSession) session.timer=setTimeout(()=>pollNews(session),delay);
+  }
+}
+newsToggle.addEventListener("click",()=>{
+  if (newsSession) return stopNews();
+  if (checkingSession) return showToast("로그인 확인 중입니다.");
+  if (!cloudAccount) return byId("open-auth").click();
+  if (!canChangeAccount()) return showToast("계좌 동기화를 먼저 확인해 주세요.");
+  if (!confirm("OpenAI로 작성한 가상 사건이 모의 시세와 미체결 주문에 영향을 줍니다. 운영자의 API 비용이 발생할 수 있습니다. 미성년자는 보호자 동의를 받은 경우에만 켜 주세요. 자동 속보를 켤까요?")) return;
+  newsNote.hidden=true;
+  newsToggle.textContent="생성 참여 중지";
+  newsToggle.setAttribute("aria-pressed","true");
+  newsStatus.textContent="속보 서버 확인 중";
+  newsSession={account:cloudAccount,failures:0,busy:false};
+  void pollNews(newsSession);
+});
+
+let syncingClock=false;
+let nextSync;
+async function syncMarket() {
+  if (syncingClock) return;
+  syncingClock=true;
+  clearTimeout(nextSync);
+  const previousPrice=selectedStock.price;
+  let wait=300000;
+  try {
+    let snapshot;
+    const start=Date.now();
+    try {
+      const url=document.querySelector('meta[name="supabase-url"]').content;
+      const apikey=document.querySelector('meta[name="supabase-publishable-key"]').content;
+      const response=await fetch(url+"/functions/v1/krx-news",{
+        headers:{apikey},cache:"no-store",signal:AbortSignal.timeout(3200)
+      });
+      if (!response.ok) throw Error("offline");
+      snapshot=await response.json();
+      if (!Number.isSafeInteger(snapshot.now) || !Array.isArray(snapshot.events)) throw Error("clock");
+      clockOffset=snapshot.now+Math.round((Date.now()-start)/2)-Date.now();
+      if (newsAvailable!==snapshot.enabled) {
+        newsAvailable=snapshot.enabled===true;
+        stopNews();
+      }
+      wait=newsAvailable?20000:300000;
+    } catch {
+      snapshot=null;
+      if (newsAvailable) wait=15000;
+      const t=Date.now();
+      const response=await fetch("./index.html?clock="+t,{method:"HEAD",cache:"no-store",signal:AbortSignal.timeout(2500)});
+      const serverTime=Date.parse(response.headers.get("date")||"");
+      if (response.ok && Number.isFinite(serverTime)) {
+        clockOffset=serverTime+500+Math.round((Date.now()-t)/2)-Date.now();
+      }
+    }
+    if (snapshot) mergeEvents(snapshot.events);
+    else simulateTick();
+  } catch {
+    // With no network, continue from the most recent verified time offset.
+    simulateTick();
+  } finally {
+    if (marketStarting && orderPrice.valueAsNumber===previousPrice && !orderQuantity.value) orderPrice.value=selectedStock.price;
+    marketStarting=false;
+    syncingClock=false;
+    renderOrderForm();
+    setCancelAvailability();
+    if (!document.hidden) nextSync=setTimeout(syncMarket,wait);
   }
 }
 
@@ -1188,7 +1454,7 @@ byId("reset-account").addEventListener("click", () => {
 });
 
 function canChangeAccount() {
-  return !checkingSession && (cloudAccount
+  return !marketStarting && !checkingSession && (cloudAccount
     ? cloudAccount.ready && !cloudAccount.working && !cloudAccount.unsaved
     : !localUnreadable);
 }
@@ -1367,6 +1633,7 @@ function changeSession(user) {
     account = loadAccount();
   }
   showAccountMode(user ? "계좌 불러오는 중" : "이 기기에 저장");
+  stopNews();
   renderBalance();
   renderOrderTables();
   if (user) void syncCloudAccount();
@@ -1473,10 +1740,21 @@ byId("sign-out").addEventListener("click", async () => {
   }
 });
 
+advanceMarket(marketNow());
+orderPrice.value=selectedStock.price;
+stopNews();
 showAccountMode("로그인 상태 확인 중");
 renderOrderTables();
 renderMarket();
-setInterval(simulateTick, 1_000);
+setInterval(simulateTick, 250);
+if (location.protocol==="https:") {
+  void syncMarket();
+  window.addEventListener("online",syncMarket);
+  document.addEventListener("visibilitychange",()=>{
+    if (document.hidden) clearTimeout(nextSync);
+    else {simulateTick();void syncMarket();}
+  });
+}
 document.addEventListener("DOMContentLoaded", initializeChart, { once: true });
 document.addEventListener("DOMContentLoaded", initializeAuth, { once: true });
 </script>
