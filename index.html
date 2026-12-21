@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
 <meta name="supabase-url" content="https://lhmozhrkohzfizihspmi.supabase.co">
 <meta name="supabase-publishable-key" content="sb_publishable_ak6Yh5ZN2h_2LKfZfqwzsw_MNWcv4P9">
 <title>KRX 모의투자 | 마켓 데스크</title>
@@ -104,21 +105,102 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 .plot canvas.local-chart{position:absolute;inset:0;width:100%;height:100%}
 #sync-status.warn{color:#ffcf8b}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto 1fr}aside{grid-area:1/2/3/3}.watch{max-height:215px;overflow:auto}.chart{min-height:420px}.account{grid-column:1/-1}}
-@media(max-width:700px){main{display:flex;flex-direction:column}header{gap:9px;padding:12px}.brand{width:100%;border:0}.summary{grid-template-columns:1fr 1fr;gap:10px}.account nav{gap:7px;padding-inline:8px;font-size:13px}.account table{min-width:610px}.auth-bar{width:100%}.auth-bar #account-user{max-width:100%}.watch{max-height:none}}
+.phone-nav,#pick-stock,.stepper button{display:none}
+.stepper{display:contents}
+.step-field{display:grid;grid-template-columns:60px 1fr;align-items:center}
+.step-field label{display:block}
+#toast.success{background:#123b36;border-color:var(--mint)}
+@media(max-width:700px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
+  :root{--foot:calc(62px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(var(--foot) + 16px)}
+  body{font-size:14px;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--foot) + 12px) env(safe-area-inset-left)}
+  main{display:flex;flex-direction:column;min-height:0;gap:12px;margin:10px}
+  header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:4px 14px 12px;
+    margin:0;border-radius:0;border-width:0 0 1px;background:#0e1623}
+  .brand{grid-area:1/1;padding:0;border:0;font-size:15px;gap:7px;white-space:nowrap}
+  .badge{padding:3px 6px;font-size:11px}
+  .auth-bar{grid-area:1/2;gap:5px;font-size:12px;justify-content:flex-end}
+  #open-auth,#sync-account,#sign-out{background:transparent;border:0;padding:0 4px;color:var(--mint)}
+  #sync-status{font-size:11px}
+  #account-user{max-width:140px}
+  header:has(#sign-out:not([hidden])) .auth-bar,header:has(.warn) .auth-bar{grid-area:4/1/5/3;margin:3px 0 -6px;justify-content:space-between;flex-wrap:wrap;gap:0 6px}
+  header:has(#sign-out:not([hidden])) .brand,header:has(.warn) .brand{grid-column:1/-1;padding-top:8px}
+  h1{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;font-size:clamp(15px,4.8vw,19px);grid-column:1;white-space:nowrap}
+  h1::after{content:"";border:solid var(--mint);border-width:0 2px 2px 0;padding:3px;transform:rotate(45deg);margin-top:-4px}
+  h1:focus-within{outline:2px solid var(--mint)}
+  #pick-stock{display:block;position:absolute;inset:0;height:100%;opacity:0}
+  #symbol-price{grid-column:2;text-align:right;font-size:clamp(23px,6.7vw,29px)}
+  #symbol-change{grid-column:2;grid-row:3;text-align:right;font-size:13px}
+  header>.muted{grid-column:1;grid-row:3;white-space:nowrap}
+  .desktop-only{display:none}
+  button,input,select{min-height:44px;touch-action:manipulation}
+  input,select{font-size:16px}
+  .phone-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;inset:auto 0 0;z-index:10;
+    height:var(--foot);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border:0;border-top:1px solid var(--line);background:#101925;gap:0;box-shadow:0 -6px 18px #050a1233}
+  .phone-nav button{display:grid;place-content:center;justify-items:center;gap:4px;font-size:12px}
+  .phone-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .phone-nav [aria-pressed=true]{color:var(--mint);box-shadow:inset 0 2px var(--mint);background:linear-gradient(#51dfc315,transparent)}
+  #toast{bottom:calc(var(--foot) + 10px)}
+  body:not([data-screen=market]) :is(.watch,.chart),
+  body:not([data-screen=account]) .account,
+  body:is([data-screen=market],[data-screen=account]) aside,
+  body[data-screen=book] :is(#order,.order-title),
+  body[data-screen=order] :is(.book,.book-title){display:none}
+  .chart{order:-1;min-height:0}
+  .legend{display:grid;grid-template-columns:repeat(4,1fr);padding:8px 12px;gap:4px;color:var(--dim)}
+  .legend b{display:block;font-size:13px;color:#edf2fa}
+  .plot,.chart-status{min-height:0;height:clamp(220px,32svh,340px);flex:none}
+  .watch{max-height:none}
+  .watch td{padding:0 10px}
+  .watch .symbol-button{width:100%}
+  .watch tr{position:relative}
+  .watch .symbol-button::after{content:"";position:absolute;inset:0}
+  .book{font-size:14px}
+  .book th{height:32px}.book td{padding:0 5px}
+  .book td:nth-child(2){padding:0}
+  .quote-price{font-size:16px}
+  #order{gap:11px;padding:14px}
+  #order label,.step-field{grid-template-columns:74px minmax(0,1fr);font-size:13px}
+  .stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px}
+  .stepper button{display:block;font-size:20px;padding:0}
+  .stepper input{text-align:center;padding-inline:2px;appearance:textfield}
+  .stepper input::-webkit-inner-spin-button{appearance:none}
+  #submit-order{min-height:50px;font-size:16px}
+  .account nav{gap:0;padding:0 8px;height:48px;font-size:13px;justify-content:space-between}
+  #reset-account{margin:0;color:var(--dim);padding-inline:4px}
+  .summary{grid-template-columns:1fr 1fr;gap:12px;border-bottom:1px solid var(--line)}
+  .summary>div:nth-child(-n+2) b{font-size:clamp(17px,4.9vw,21px)}
+  .history-tools{display:grid;grid-template-columns:1.2fr 1fr}
+  .history-tools select{width:100%;padding-inline:5px}
+  .account table,.account tbody{display:block;white-space:normal}
+  .account thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .account tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;padding:14px;border-bottom:1px solid var(--line)}
+  .account tr:nth-child(even){background:#151f2f}
+  .account td{border:0;padding:0;text-align:left;font-weight:600;overflow-wrap:anywhere}
+  .account td::before{content:attr(data-label);display:block;color:var(--dim);font-size:12px;font-weight:400}
+  .account .empty-message,#holdings td:first-child{grid-column:1/-1}
+  #holdings td:first-child{font-size:16px}
+  #holdings td:first-child::before,.account .empty-message::before,#open-orders td:last-child::before{display:none}
+  #open-orders td button{width:100%}
+  #fills td:first-child,#open-orders td:first-child{grid-column:1/-1;font-size:12px;color:var(--dim)}
+  #fills td:first-child::before,#open-orders td:first-child::before{display:inline;margin-right:6px}
+  #open-orders td:last-child{grid-column:1/-1}
+  @media(max-width:365px){#symbol-code{display:none}.brand{gap:4px;font-size:14px}header{padding-inline:10px}.auth-bar{gap:2px}.account nav{font-size:12px}}
+}
 </style>
 </head>
-<body>
+<body data-screen="market">
 <div id="toast" role="alert" hidden></div>
 <header>
 <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>마켓 데스크 <span class="badge">모의투자</span></div>
-<h1><span id="symbol-name">삼성전자</span> <small id="symbol-code">005930</small></h1>
+<h1><span id="symbol-name">삼성전자</span> <small id="symbol-code">005930</small><select id="pick-stock" aria-label="종목 변경"></select></h1>
 <strong id="symbol-price" class="price up">72,400</strong><b id="symbol-change" class="up">▲ 1,200　+1.69%</b>
 <span class="muted">거래량 <span id="symbol-volume">12,845,320</span>주</span>
 <div class="end auth-bar">
 <span class="muted" id="account-user" hidden></span>
 <span id="sync-status" class="muted" role="status">이 기기에 저장</span>
 <button type="button" id="sync-account" hidden>동기화</button>
-<button type="button" id="open-auth">로그인 / 회원가입</button>
+<button type="button" id="open-auth" aria-label="로그인 / 회원가입">로그인<span class="desktop-only"> / 회원가입</span></button>
 <button type="button" id="sign-out" hidden>로그아웃</button>
 </div>
 </header>
@@ -158,18 +240,18 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 </div>
 </section>
 <aside>
-<h2>10호가 <small class="end">가격 · 원 / 잔량 · 주</small></h2>
+<h2 class="book-title">10호가 <small class="end">가격 · 원 / 잔량 · 주</small></h2>
 <table class="book"><thead><tr><th>매도 잔량</th><th>호가</th><th>매수 잔량</th></tr></thead>
 <tbody id="orderbook"></tbody></table>
-<h2>모의 주문 <small id="order-symbol" class="end"></small></h2>
+<h2 class="order-title">모의 주문 <small id="order-symbol" class="end"></small></h2>
 <form id="order" novalidate>
 <div class="order-actions" aria-label="매수 또는 매도">
 <button type="button" id="side-buy" class="up" aria-pressed="true">매수</button>
 <button type="button" id="side-sell" class="down" aria-pressed="false">매도</button>
 </div>
 <label>주문 유형<select id="order-type"><option value="limit">지정가</option><option value="market">시장가</option></select></label>
-<label>가격 (원)<input id="order-price" type="number" min="1" step="1" inputmode="numeric"></label>
-<label>수량 (주)<input id="order-quantity" type="number" min="1" step="1" inputmode="numeric"></label>
+<div class="step-field"><label for="order-price">가격 (원)</label><span class="stepper"><button type="button" data-step="-1" aria-label="한 호가 내리기">−</button><input id="order-price" type="number" min="1" step="1" inputmode="numeric"><button type="button" data-step="1" aria-label="한 호가 올리기">+</button></span></div>
+<div class="step-field"><label for="order-quantity">수량 (주)</label><span class="stepper"><button type="button" data-step="-1" aria-label="한 주 빼기">−</button><input id="order-quantity" type="number" min="1" step="1" inputmode="numeric"><button type="button" data-step="1" aria-label="한 주 더하기">+</button></span></div>
 <div id="quantity-ratios" class="ratios" aria-label="주문 가능 수량 비율">
 <button type="button" data-ratio="10">10%</button>
 <button type="button" data-ratio="25">25%</button>
@@ -222,6 +304,12 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 </div>
 </section>
 </main>
+<nav class="phone-nav" aria-label="주요 화면">
+<button type="button" data-view="market" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>시세</button>
+<button type="button" data-view="book" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 5h5M6 10h3M15 14h4M15 19h6"/></svg>호가</button>
+<button type="button" data-view="order" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>주문</button>
+<button type="button" data-view="account" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v15a2 2 0 0 0 2 2h15v-5M21 11h-5a2 2 0 0 0 0 4h5z"/></svg>계좌</button>
+</nav>
 <script>
 "use strict";
 
@@ -340,20 +428,38 @@ for (const stock of stocks) {
   };
 }
 
+const phoneNav = document.querySelector(".phone-nav");
+const phoneViews = phoneNav.querySelectorAll("button");
+function changeView(next) {
+  if (toast.classList.contains("success")) toast.hidden = true;
+  document.body.dataset.screen = next;
+  for (const button of phoneViews) button.setAttribute("aria-pressed", String(button.dataset.view === next));
+  window.scrollTo(0, 0);
+  if (next === "market") loadStockChart(selectedStock);
+}
+for (const button of phoneViews) button.addEventListener("click", () => changeView(button.dataset.view));
+
+const pickStock = byId("pick-stock");
+for (const stock of stocks) pickStock.add(new Option(stock.name + " · " + stock.code, stock.code));
+function chooseStock(stock) {
+  if (stock !== selectedStock) {
+    selectedStock = stock;
+    pickStock.value = stock.code;
+    orderPrice.value = stock.price;
+    orderQuantity.value = "";
+    renderMarket();
+    loadStockChart(stock);
+  }
+  if (phoneNav.offsetHeight) window.scrollTo(0, 0);
+}
+pickStock.addEventListener("change", () => chooseStock(stockByCode.get(pickStock.value)));
 const watchRows = stocks.map((stock) => {
   const row = watchlist.insertRow();
   const button = document.createElement("button");
   button.type = "button";
   button.className = "symbol-button";
   button.textContent = stock.name;
-  button.addEventListener("click", () => {
-    if (selectedStock === stock) return;
-    selectedStock = stock;
-    orderPrice.value = stock.price;
-    orderQuantity.value = "";
-    renderMarket();
-    loadStockChart(stock);
-  });
+  button.addEventListener("click", () => chooseStock(stock));
   row.insertCell().append(button);
   return { row, button, price: row.insertCell(), change: row.insertCell() };
 });
@@ -372,6 +478,7 @@ const bookRows = Array.from({ length: depth * 2 }, (_, index) => {
     orderType.value = "limit";
     orderPrice.value = quote.dataset.price;
     setSide(index < depth ? "buy" : "sell");
+    if (phoneNav.offsetHeight) changeView("order");
   });
   priceCell.append(quote);
   return { row, ask, quote, bid };
@@ -530,6 +637,7 @@ function initializeChart() {
   chartStatus.remove();
   chart = library.createChart(chartContainer, {
     autoSize: true,
+    handleScroll: { vertTouchDrag: false },
     layout: {
       background: { type: "solid", color: "#111926" },
       textColor: "#99a9c0",
@@ -660,11 +768,12 @@ function newAccount() {
   return { cash: initialCash, positions: {}, pending: [], fills: [], nextId: 1 };
 }
 
-function showToast(message) {
+function showToast(message, success = false) {
   clearTimeout(toastTimer);
+  toast.classList.toggle("success", success);
   toast.textContent = message;
   toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 4_000);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, success ? 2200 : 4000);
 }
 
 function validateAccount(data) {
@@ -800,6 +909,7 @@ function renderOrderForm() {
   byId("reset-account").disabled = !canChangeAccount();
   const market = orderType.value === "market";
   orderPrice.disabled = market;
+  for (const button of orderPrice.parentElement.querySelectorAll("button")) button.disabled = market;
   if (market) orderPrice.value = selectedStock.price;
   byId("order-symbol").textContent = selectedStock.name;
   byId("order-available").textContent = side === "buy"
@@ -864,9 +974,14 @@ function submitOrder(event) {
     limit: orderType.value === "limit" ? price : null, time: Date.now()
   };
   const marketPrice = selectedStock.price;
-  if (canFill(order, marketPrice)) fillOrder(order, marketPrice);
+  const filled = canFill(order, marketPrice);
+  if (filled) fillOrder(order, marketPrice);
   else account.pending.push(order);
 
+  if (phoneNav.offsetHeight) {
+    const result = filled ? number.format(marketPrice) + "원에 체결" : "지정가 주문 접수";
+    showToast(`${selectedStock.name} ${number.format(quantity)}주 ${side === "buy" ? "매수" : "매도"} · ${result}`, true);
+  }
   orderQuantity.value = "";
   accountChanged();
 }
@@ -891,6 +1006,16 @@ function processPendingOrders() {
 
 function emptyRow(columns, text) {
   return `<tr><td class="empty-message" colspan="${columns}">${text}</td></tr>`;
+}
+
+// 모바일 카드에서도 원래 표의 열 이름을 함께 표시한다.
+function labelCells(id) {
+  const body = byId(id);
+  const titles = body.closest("table").tHead.rows[0].cells;
+  for (const row of body.rows) {
+    if (row.cells.length !== titles.length) continue;
+    for (const cell of row.cells) cell.dataset.label = titles[cell.cellIndex].textContent;
+  }
 }
 
 function renderBalance() {
@@ -919,6 +1044,7 @@ function renderBalance() {
     byId(id).className = directionClass(value);
   }
   byId("holdings").innerHTML = rows.join("") || emptyRow(7, "보유 종목이 없습니다.");
+  labelCells("holdings");
   byId("equity").textContent = number.format(account.cash + marketValue);
   byId("cash").textContent = number.format(account.cash);
   byId("buying-power").textContent = number.format(availableCash());
@@ -982,6 +1108,8 @@ function renderOrderTables() {
     `<tr>${orderCells(order)}<td>${number.format(order.price)}</td>
     <td>${number.format(order.fee)}</td><td>${number.format(order.tax)}</td></tr>`
   ).join("") || emptyRow(7, account.fills.length ? "조건에 맞는 체결 내역이 없습니다." : "체결 내역이 없습니다.");
+  labelCells("open-orders");
+  labelCells("fills");
   setCancelAvailability();
 }
 
@@ -997,6 +1125,22 @@ function accountChanged() {
 }
 
 orderPrice.value = selectedStock.price;
+for (const button of orderForm.querySelectorAll("[data-step]")) {
+  button.addEventListener("click", () => {
+    const input = button.parentElement.querySelector("input");
+    const direction = Number(button.dataset.step);
+    if (input.disabled) return;
+    if (input === orderPrice) {
+      const price = input.valueAsNumber;
+      const next = validatePrice(price) ? selectedStock.price : nextPrice(price, direction);
+      input.value = Math.min(selectedStock.upperLimit, Math.max(selectedStock.lowerLimit, next));
+    } else {
+      const n = input.valueAsNumber;
+      input.value = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, (Number.isSafeInteger(n) ? n : 0) + direction)) || "";
+    }
+    renderOrderForm();
+  });
+}
 orderForm.addEventListener("submit", submitOrder);
 orderForm.addEventListener("input", renderOrderForm);
 orderType.addEventListener("change", renderOrderForm);
@@ -1208,6 +1352,7 @@ function changeSession(user) {
     return;
   }
 
+  toast.hidden = true;
   orderQuantity.value = "";
   byId("filter-stock").value = "";
   byId("filter-side").value = "";
