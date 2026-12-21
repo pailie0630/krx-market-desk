@@ -57,7 +57,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .ratios{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .ratios button{padding-inline:3px}
 #submit-order{width:100%;color:white}
-#reset-account{padding:4px 7px;font-size:12px}
 .auth-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 #account-user{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #auth-dialog{width:min(420px,calc(100% - 24px));padding:18px;margin:auto;background:#111926;color:#e6edf7;border:1px solid var(--line);border-radius:8px}
@@ -167,7 +166,6 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
   .stepper input::-webkit-inner-spin-button{appearance:none}
   #submit-order{min-height:50px;font-size:16px}
   .account nav{gap:0;padding:0 8px;height:48px;font-size:13px;justify-content:space-between}
-  #reset-account{margin:0;color:var(--dim);padding-inline:4px}
   .summary{grid-template-columns:1fr 1fr;gap:12px;border-bottom:1px solid var(--line)}
   .summary>div:nth-child(-n+2) b{font-size:clamp(17px,4.9vw,21px)}
   .history-tools{display:grid;grid-template-columns:1.2fr 1fr}
@@ -360,7 +358,6 @@ body[data-board] #news-popup strong{font-size:1.2em}
 <button type="button" class="active" data-panel="balance" aria-controls="balance" aria-pressed="true">잔고</button>
 <button type="button" data-panel="pending" aria-controls="pending" aria-pressed="false">미체결<span id="pending-count"></span></button>
 <button type="button" data-panel="history" aria-controls="history" aria-pressed="false">체결내역</button>
-<button type="button" id="reset-account" class="end">계좌 초기화</button>
 </nav>
 <div id="balance">
 <div class="summary">
@@ -1372,7 +1369,6 @@ function setSide(nextSide) {
 
 function renderOrderForm() {
   submitButton.disabled = !canChangeAccount();
-  byId("reset-account").disabled = !canChangeAccount();
   const market = orderType.value === "market";
   orderPrice.disabled = market;
   for (const button of orderPrice.parentElement.querySelectorAll("button")) button.disabled = market;
@@ -1666,14 +1662,6 @@ for (const tab of tabs) {
     }
   });
 }
-byId("reset-account").addEventListener("click", () => {
-  if (!canChangeAccount()) return;
-  if (!window.confirm("보유 종목, 미체결 주문, 체결 내역을 삭제하고 예수금을 5,000만 원으로 초기화할까요?")) return;
-  account = newAccount();
-  orderQuantity.value = "";
-  accountChanged();
-});
-
 function canChangeAccount() {
   return !marketStarting && !checkingSession && (cloudAccount
     ? cloudAccount.ready && !cloudAccount.working && !cloudAccount.unsaved
