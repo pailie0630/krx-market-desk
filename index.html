@@ -210,8 +210,28 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
   body:not([data-screen=market]) .news{display:none}
 }
 </style>
+<style>
+#market-board{padding:clamp(14px,3vw,48px);font-size:clamp(16px,1.6vw,30px)}
+#market-board h1{font-size:1.8em;margin:0}
+.board-heading{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:24px}
+.board-link{color:var(--mint)}
+.board-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:22px}
+.board-grid section{padding:clamp(10px,2vw,30px);overflow:auto}
+.board-grid h2{font-size:1em;margin:0 0 16px;color:var(--mint)}
+.board-grid th,.board-grid td{padding:.75em .3em;white-space:nowrap;font-variant-numeric:tabular-nums}
+body[data-board]>:is(header,main,nav,footer,.news,#sync-notice){display:none}
+body[data-board] #news-popup{width:min(710px,calc(100% - 24px));font-size:clamp(18px,2vw,34px);padding:20px 54px 20px 22px}
+body[data-board] #news-popup strong{font-size:1.2em}
+@media(max-width:850px){.board-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body data-screen="market">
+<div id="market-board" hidden>
+<div class="board-heading"><h1>마켓 데스크 전광판</h1><time id="board-clock"></time><a class="board-link" href="./">거래 화면</a></div>
+<div class="board-grid">
+<section><h2>종목별 시세</h2><table><thead><tr><th>종목</th><th>시가</th><th>현재가</th><th>거래량</th></tr></thead><tbody id="board-quotes"></tbody></table></section>
+<section><h2>모의계좌 현금 순위</h2><p id="board-rank-status" role="status">순위 불러오는 중</p><table><thead><tr><th>순위</th><th>보유 현금</th></tr></thead><tbody id="board-ranks"></tbody></table></section>
+</div></div>
 <div id="toast" role="alert" hidden></div>
 <div id="news-popup" role="region" aria-label="가상 속보 알림" hidden>
 <div role="status" aria-atomic="true"><small>가상 시장 속보</small><b id="popup-impact"></b><strong id="popup-headline"></strong></div>
@@ -223,6 +243,7 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 <strong id="symbol-price" class="price up">72,400</strong><b id="symbol-change" class="up">▲ 1,200　+1.69%</b>
 <span class="muted">거래량 <span id="symbol-volume">12,845,320</span>주</span>
 <div class="end auth-bar">
+<a class="board-link" href="?view=board">전광판</a>
 <span class="muted" id="account-user" hidden></span>
 <span id="sync-status" class="muted" role="status">이 기기에 저장</span>
 <button type="button" id="sync-account" hidden>동기화</button>
@@ -383,6 +404,11 @@ const stocks = [
 ];
 
 const byId = (id) => document.getElementById(id);
+const boardMode = new URLSearchParams(location.search).get("view")==="board";
+if (boardMode) {
+  document.body.dataset.board="";
+  byId("market-board").hidden=false;
+}
 const stockByCode = new Map(stocks.map((stock) => [stock.code, stock]));
 const number = new Intl.NumberFormat("ko-KR");
 const signedNumber = new Intl.NumberFormat("ko-KR", { signDisplay: "exceptZero" });
@@ -785,6 +811,7 @@ function recordTrade(stock, candidate, volume) {
 }
 
 function refreshTrades() {
+  if (boardMode) return renderBoardQuotes();
   processPendingOrders();
   renderMarket();
   if (localCanvas) drawLocalChart();
@@ -1015,7 +1042,7 @@ function showBulletin(event,impact) {
   byId("popup-impact").className=impact.className;
   byId("popup-impact").textContent=impact.textContent;
   byId("popup-headline").textContent=event.title;
-  popupTimer=setTimeout(hideBulletin,8000);
+  popupTimer=setTimeout(hideBulletin,boardMode?20000:8000);
 }
 let lastNewsId = -1;
 function applyNews(event,live) {
@@ -1832,7 +1859,52 @@ byId("sign-out").addEventListener("click", async () => {
   }
 });
 
+function renderBoardQuotes() {
+  byId("board-clock").textContent=byId("market-time").textContent;
+  byId("board-quotes").replaceChildren(...stocks.map(stock=>{
+    const row=document.createElement("tr");
+    row.insertCell().textContent=stock.name;
+    row.insertCell().textContent=number.format(stock.openingPrice)+"원";
+    const price=row.insertCell();
+    price.textContent=number.format(stock.price)+"원";
+    price.className=directionClass(stock.price-stock.openingPrice);
+    row.insertCell().textContent=number.format(stock.volume)+"주";
+    return row;
+  }));
+}
+
+async function refreshBoardRanks() {
+  const status=byId("board-rank-status");
+  try {
+    const url=document.querySelector('meta[name="supabase-url"]').content;
+    const apikey=document.querySelector('meta[name="supabase-publishable-key"]').content;
+    const response=await fetch(url+"/rest/v1/rpc/krx_cash_ranks",{
+      headers:{apikey},cache:"no-store",signal:AbortSignal.timeout(5000)
+    });
+    if (!response.ok) throw Error("rank");
+    const ranks=await response.json();
+    byId("board-ranks").replaceChildren(...ranks.map(({place,cash})=>{
+      const row=document.createElement("tr");
+      row.insertCell().textContent=place+"위";
+      row.insertCell().textContent=number.format(cash)+"원";
+      return row;
+    }));
+    status.hidden=ranks.length>0;
+    status.textContent="아직 저장된 온라인 계좌가 없습니다.";
+  } catch {
+    byId("board-ranks").replaceChildren();
+    status.hidden=false;
+    status.textContent="현재 순위를 불러올 수 없습니다.";
+  } finally {
+    setTimeout(refreshBoardRanks,15000);
+  }
+}
+
 advanceMarket(marketNow());
+if (boardMode) {
+  renderBoardQuotes();
+  void refreshBoardRanks();
+}
 orderPrice.value=selectedStock.price;
 showAccountMode("로그인 상태 확인 중");
 renderOrderTables();
@@ -1846,8 +1918,10 @@ if (location.protocol==="https:") {
     else {simulateTick();void syncMarket();}
   });
 }
-document.addEventListener("DOMContentLoaded", initializeChart, { once: true });
-document.addEventListener("DOMContentLoaded", initializeAuth, { once: true });
+if (!boardMode) {
+  document.addEventListener("DOMContentLoaded", initializeChart, { once: true });
+  document.addEventListener("DOMContentLoaded", initializeAuth, { once: true });
+}
 </script>
 </body>
 </html>
