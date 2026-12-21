@@ -191,8 +191,6 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 .news-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .news-top strong{display:flex;align-items:center;gap:7px;color:var(--mint);font-size:14px}
 .news-top strong::before{content:"";height:8px;width:8px;border-radius:50%;background:currentColor}
-#news-toggle{margin-left:auto;font-weight:650}
-#news-toggle[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 #news-feed{margin:0;padding:0;list-style:none}
 #news-feed li{margin-top:9px;padding-top:10px;border-top:1px solid #2b424e}
 #news-feed summary{cursor:pointer;line-height:1.7;overflow-wrap:anywhere;word-break:keep-all}
@@ -201,12 +199,10 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 #news-feed .row{gap:8px;flex-wrap:wrap}
 #news-feed .row small{margin-right:auto}
 #news-feed button{font-size:12px}
-#news-note{color:#ffcd92;margin-top:6px}
 @media(max-width:700px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
   .news{padding:6px 11px 9px}
   .news-top{gap:4px}
   #news-status{order:3;width:100%}
-  #news-toggle{border:0;background:none;font-size:13px;padding:0 4px}
   #news-feed summary{min-height:44px}
   body:not([data-screen=market]) .news:not(.has-event){display:none}
   body:not([data-screen=market]) .news-top,body:not([data-screen=market]) #news-feed li:not(:first-child){display:none}
@@ -249,11 +245,9 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 </dialog>
 <section class="news" aria-label="가상 시장 속보">
 <div class="news-top">
-<strong>AI 가상 속보</strong>
-<small id="news-status" role="status">시세 서버 확인 중</small>
-<button type="button" id="news-toggle" aria-pressed="false">자동 속보 켜기</button>
+<strong>가상 시장 속보</strong>
+<small id="news-status" role="status">5분마다 25% 확률 · 최근 속보 3건</small>
 </div>
-<p id="news-note" hidden role="status"></p>
 <ol id="news-feed" aria-live="polite"></ol>
 </section>
 <main>
@@ -806,7 +800,7 @@ function rewindDay(date) {
   lastNewsId=-1;
   newsFeed.replaceChildren();
   newsFeed.closest("section").classList.remove("has-event");
-  eventQueue=eventQueue.filter(e=>e.time>=dayStart);
+  eventQueue=scheduleBulletins(dayStart);
   for (const stock of stocks) {
     stock.seed=marketSample(Math.floor(dayStart/86400000)*1000000+Number(stock.code));
     stock.anchor=stock.price=stock.openingPrice;
@@ -844,49 +838,165 @@ function simulateTick() {
   if (advanceMarket(marketNow())) refreshTrades();
 }
 
-function mergeEvents(events) {
-  if (!Array.isArray(events)) return;
-  let rewind=false;
-  for (const event of events) {
-    if (!validNews(event) || event.time<dayStart || event.time>marketNow()+180000 ||
-        eventQueue.some(other=>other.id===event.id)) continue;
-    eventQueue.push(event);
-    if (event.time<=dayStart+marketSecond*1000) rewind=true;
+// Each entry pairs a fictional news headline and its cause with a signed price shock.
+const marketBulletins = {
+  "005930": [
+    [5,"폴더블 화면 수리 시간 단축","화면과 경첩을 분리해서 교체하는 방식이 도입돼 서비스센터의 수리 비용이 줄어든다."],
+    [5,"절전 냉장고, 공동구매 목표 돌파","예약 물량이 첫 생산분을 채우면서 성민전자가 냉장고 조립 일정을 앞당겼다."],
+    [5,"중고폰 보상 행사에 교체 수요 몰려","보상 판매를 시작한 지역에서 새 단말기 개통 건수가 지난달을 넘어섰다."],
+    [5,"TV 포장재 개량으로 파손 감소","운송 시험에서 화면 모서리 파손이 줄어 유통사에 지급하는 교환 비용이 낮아졌다."],
+    [5,"웨어러블 배터리 교체 서비스 흥행","출시 첫 달 유상 정비 예약이 차면서 서비스 부문 매출 전망이 높아졌다."],
+    [5,"공장 폐열로 세척수 가열","조립 공장이 버리던 열을 회수하면서 제품 한 대당 에너지 비용이 줄었다."],
+    [10,"카메라 센서, 자동차 야간 시험 통과","가상 완성차 업체가 야간 인식 시험을 마치고 차기 모델용 센서를 발주했다."],
+    [10,"호텔 체인에 객실용 TV 일괄 공급","호텔 운영사가 여러 지점의 객실 화면을 한꺼번에 교체하기로 했다."],
+    [10,"의료용 화면 불량률 절반으로","새 보정 공정을 적용한 뒤 까다로운 색상 검사를 통과하는 패널이 늘었다."],
+    [10,"방수 태블릿 철도 현장에 채택","철도 정비단이 종이 점검표를 교체하면서 전 노선에 현장용 태블릿을 주문했다."],
+    [17,"차세대 통신칩 독점 공급권 확보","성민전자가 가상 통신기기 연합의 단독 공급사로 뽑혀 다년간의 생산 물량을 확보했다."],
+    [17,"접이식 화면 신공정 양산 성공","시험 단계에 머물던 대형 패널이 양산 기준을 넘자 대기 중이던 본계약들이 발효됐다."],
+    [-5,"무선 이어폰 케이스 출고 연기","도색이 고르지 않은 물량을 다시 검사하면서 일부 예약 주문 배송이 밀렸다."],
+    [-5,"가전 판촉비 예상 웃돌아","재고를 줄이기 위해 유통점 할인 지원을 늘리면서 대당 이익이 줄었다."],
+    [-5,"리모컨 부품 부족으로 추가 배송","일부 TV에 리모컨을 따로 보내기로 해 포장비와 배송비가 늘었다."],
+    [-5,"신형 모니터 받침대 재설계","전시품의 흔들림을 고치기 위해 금형을 수정하면서 출시 행사가 늦춰졌다."],
+    [-5,"프리미엄 세탁기 예약 미달","대형 매장의 초기 예약이 기대를 밑돌아 첫 주 생산 계획을 낮췄다."],
+    [-5,"스마트워치 밴드 교환 접수","잠금장치가 헐거운 일부 제품에 대해 무상 교환 비용을 반영했다."],
+    [-10,"태블릿 교육 계약 갱신 무산","가상 교육재단이 단말기 교체를 다음 학년으로 미루며 예정됐던 매출이 빠졌다."],
+    [-10,"렌즈 정렬 문제로 카메라 모듈 재검사","초점이 맞지 않는 모듈이 발견돼 납품을 멈추고 완제품을 다시 검사한다."],
+    [-10,"주력 TV 수출 물량 축소","해외 유통사가 매장 재고를 우선 판매하기로 해 분기 주문을 큰 폭으로 줄였다."],
+    [-10,"에어컨 생산라인 냉각설비 고장","성수기 출하를 준비하던 공장이 설비 교체에 들어가 예정 물량 일부를 놓치게 됐다."],
+    [-17,"주력 스마트폰 전량 회수 결정","가상 신제품의 전원 결함이 여러 생산분에서 확인돼 판매를 멈추고 회수 비용을 반영했다."],
+    [-17,"핵심 패널 공급 계약 조기 종료","가장 큰 가상 고객사가 차기 제품의 화면 규격을 바꾸면서 전용 생산라인의 주문이 사라졌다."]
+  ],
+  "000660": [
+    [5,"메모리 검사 시간 단축","검사 장비가 여러 칩을 동시에 판독하게 돼 같은 교대 시간에 더 많은 물량을 처리한다."],
+    [5,"포장재 국산화 승인","새 운반 상자가 충격 시험을 통과하면서 수입 포장재 비용이 줄었다."],
+    [5,"저전력 메모리 추가 주문","휴대용 기기 제조사가 여름 생산분에 들어갈 메모리 주문을 늘렸다."],
+    [5,"웨이퍼 가장자리 수율 개선","가장자리 칩의 절단 오차가 줄면서 웨이퍼 한 장에서 판매 가능한 칩이 늘었다."],
+    [5,"중고 검사 장비 재투입","보관 중이던 장비를 보완해 신규 장비 구매 없이 검사 대기열을 줄였다."],
+    [5,"재고 메모리 묶음 판매 성사","교육용 기기 납품사가 이전 세대 메모리를 대량 매입해 보관 비용이 줄었다."],
+    [10,"서버 메모리 장기 주문 확보","가상 데이터센터 운영사가 증설 일정에 맞춰 분기별 최소 주문량을 보장했다."],
+    [10,"적층 칩 발열 시험 통과","시제품이 고객사의 고온 시험 기준을 넘으면서 대량 검증 단계로 진입했다."],
+    [10,"기업용 저장장치 인증 획득","장시간 쓰기 시험을 통과한 제품이 가상 서버 제조사의 구매 목록에 올랐다."],
+    [10,"패키징 병목 해소","추가 조립 라인이 예정보다 일찍 가동돼 밀려 있던 고부가 제품을 출하한다."],
+    [17,"차세대 연산기용 메모리 단독 선정","가상 가속기 업체가 첫 세대 제품 전체에 sky하이닉스 메모리를 쓰기로 확정했다."],
+    [17,"고대역폭 메모리 수율 목표 조기 달성","주력 적층 공정의 양품 비율이 대폭 올라 기존 설비로 대형 주문을 소화할 수 있게 됐다."],
+    [-5,"시험용 기판 입고 지연","평가용 기판 통관이 밀려 새 메모리 샘플을 보내는 날짜가 늦춰졌다."],
+    [-5,"구형 메모리 할인 판매","창고를 비우기 위해 남은 물량의 판매 단가를 낮췄다."],
+    [-5,"클린룸 필터 교체비 증가","미세먼지 관리 기준을 맞추려고 교체 주기를 줄이면서 소모품 비용이 늘었다."],
+    [-5,"저장장치 포장 표기 재작업","용량 표시 오류로 이미 포장한 일부 제품을 다시 개봉해 라벨을 교체한다."],
+    [-5,"장비 교정 길어져 주말 출하 축소","측정 장비의 편차를 바로잡느라 소규모 주문 처리가 다음 주로 밀렸다."],
+    [-5,"모바일 고객사 재고 조정","휴대기기 업체가 창고 재고를 쓰기로 하면서 이번 달 추가 발주를 접었다."],
+    [-10,"적층 접합 강도 기준 미달","시제품이 고객사의 내구성 시험을 넘지 못해 납품 일정을 다시 협의한다."],
+    [-10,"낸드 계약 단가 인하","가상 저장장치 업체들과의 분기 협상에서 공급 가격이 예상보다 크게 낮아졌다."],
+    [-10,"조립 공장 전력 설비 보수","전원 계통 점검이 길어져 고급 메모리 조립 물량을 줄이기로 했다."],
+    [-10,"서버용 모듈 재인증 결정","부품 변경 뒤 호환 문제가 발견돼 이미 확보한 납품 일정이 미뤄졌다."],
+    [-17,"주력 적층 메모리 대량 반품","가상 대형 고객사가 온도 변화 시험에서 오류를 발견하고 납품분 반환을 요청했다."],
+    [-17,"전용 공정 대형 주문 취소","가상 연산기 프로젝트가 중단돼 다른 제품에 바로 돌리기 어려운 생산능력이 비게 됐다."]
+  ],
+  "035420": [
+    [5,"지도에 실내 길찾기 도입","복합 쇼핑몰의 점포들이 실내 지도에 유료 매장 정보를 등록하기 시작했다."],
+    [5,"쇼핑 검색에서 재구매 늘어","구매 이력을 활용한 빠른 주문 기능을 도입한 뒤 제휴 상점 주문이 늘었다."],
+    [5,"예약 취소 알림 서비스 흥행","빈자리를 알려주는 기능이 도입돼 이용자가 늘고 식당 예약 수수료가 증가했다."],
+    [5,"웹툰 합본 판매 호조","완결 작품을 묶어 선보인 기획전에서 오래된 작품의 유료 구매가 늘었다."],
+    [5,"검색 색인 저장 비용 절감","같은 문서 사본을 정리해 검색 결과를 유지하면서 서버 저장 공간을 줄였다."],
+    [5,"지역 행사 광고 예약 증가","축제 주최자들이 행사장 주변 검색 광고를 구매하면서 지역 광고 매출이 늘었다."],
+    [10,"클라우드 전산 이전 수주","가상 물류 연합이 배송 조회 시스템을 NOVER 클라우드로 옮기는 계약을 체결했다."],
+    [10,"웹툰 해외 연재권 판매","가상 출판사가 인기 작품 여러 편의 번역 연재권을 선구매했다."],
+    [10,"기업 검색 서비스 전사 도입","시범 사용을 마친 가상 제조 그룹이 모든 계열사로 유료 좌석을 확대했다."],
+    [10,"쇼핑 생방송 주문 기록 경신","신규 입점 브랜드의 방송에서 거래액이 크게 늘며 플랫폼 수수료 수입이 뛰었다."],
+    [17,"대형 유통 연합 검색망 수주","여러 쇼핑몰의 상품 검색과 광고 판매를 NOVER가 장기간 단독 운영하기로 했다."],
+    [17,"기업 클라우드 다년 계약 확정","가상 산업단지 전체의 전산 이전 계약으로 신규 센터의 최소 이용량이 보장됐다."],
+    [-5,"지도 상점 정보 수정 비용 증가","영업시간 오류 신고가 몰려 검수 인력과 현장 확인 예산을 늘렸다."],
+    [-5,"검색 광고 클릭 정산 조정","중복 집계된 클릭이 발견돼 일부 광고주에게 광고비를 돌려주기로 했다."],
+    [-5,"웹소설 공개 일정 연기","편집 일정이 밀려 유료 회차 판매가 다음 달로 넘어갔다."],
+    [-5,"쇼핑 적립 행사 비용 초과","예상보다 많은 주문에 추가 적립금이 지급돼 행사 이익이 줄었다."],
+    [-5,"배너 광고 빈자리 증가","계절 캠페인이 끝난 뒤 후속 예약이 줄어 첫 화면의 광고 판매율이 낮아졌다."],
+    [-5,"사진 저장 서비스 증설비 증가","고화질 사진 업로드가 급증해 계획보다 일찍 저장 장비를 구매한다."],
+    [-10,"검색 결과 지연으로 광고 보상","검색 응답이 장시간 느려지면서 주요 광고주에게 집행비 일부를 보전한다."],
+    [-10,"대형 쇼핑몰 제휴 종료","가상 쇼핑몰 한 곳이 자체 상품 검색으로 옮겨 제휴 수수료 매출이 감소한다."],
+    [-10,"웹툰 번역판 출시 보류","번역권 계약 범위를 다시 확인하기로 해 해외 유료 연재 일정이 연기됐다."],
+    [-10,"데이터센터 개장 지연","수전 설비 검수가 늦어져 신규 고객에게 약속한 클라우드 개통이 밀렸다."],
+    [-17,"주력 광고 대행 계약 종료","가상 광고주 연합이 다음 분기 물량을 다른 매체로 옮겨 대규모 매출 공백이 생겼다."],
+    [-17,"클라우드 장기 장애로 대규모 보상","가상 기업 고객의 서비스가 장시간 멈춰 계약상 보상과 복구 비용을 함께 반영했다."]
+  ],
+  "247540": [
+    [5,"양극재 포장 방식 개선","습기에 강한 새 포장재를 써 운송 중 폐기하는 소재가 줄었다."],
+    [5,"공정 세척수 재사용 확대","정제한 물을 반복 사용해 소재 한 톤당 용수 비용이 낮아졌다."],
+    [5,"시험용 소재 소량 판매 증가","소형 배터리 업체들이 실험용 양극재를 잇달아 주문했다."],
+    [5,"회수 분말 재투입 승인","선별한 분말이 품질 검사를 통과해 원료 구매량을 줄이게 됐다."],
+    [5,"철도 운송으로 물류비 절감","장거리 트럭 배송 일부를 화물열차로 전환해 납품 단가를 유지하면서 비용을 낮췄다."],
+    [5,"혼합기 가동 시간 단축","원료 투입 순서를 바꾼 뒤 같은 품질의 소재를 더 빨리 생산하게 됐다."],
+    [10,"전기버스용 소재 공급 계약","가상 버스 배터리 업체가 차량 교체 사업에 들어갈 양극재 물량을 확정했다."],
+    [10,"저온용 소재 성능 검증 통과","새 소재가 겨울 운행 시험을 통과하면서 고객사가 시범 주문을 본주문으로 바꿨다."],
+    [10,"재활용 원료 장기 조달 성공","가상 재활용 공장과 고정 물량 계약을 맺어 원가 변동 부담이 줄었다."],
+    [10,"저장용 배터리 소재 첫 양산","신규 소성 라인이 검수를 마쳐 전력 저장장치용 주문의 출하가 시작됐다."],
+    [17,"신규 공장 생산량 전량 선판매","가상 배터리 연합이 첫 생산 연도 물량을 모두 사들이기로 하고 선급금을 지급했다."],
+    [17,"고밀도 양극재 차기 차량에 단독 채택","가상 전기차 플랫폼의 핵심 배터리에 에코브로비엠 소재를 독점 공급하기로 했다."],
+    [-5,"원료 입항 지연으로 긴급 운송","정기 선박 도착이 늦어 일부 원료를 더 비싼 경로로 들여온다."],
+    [-5,"시험 샘플 수분 수치 재측정","측정 편차가 발견돼 출하 전 시험을 반복하면서 소량 납품이 늦어졌다."],
+    [-5,"소성로 단열재 교체","열 손실이 늘어난 설비를 정비하면서 이번 주 가동 시간이 줄었다."],
+    [-5,"빈 운송 용기 회수 지연","고객사 창고에 전용 용기가 쌓여 추가 임차 비용을 부담한다."],
+    [-5,"첨가제 가격 인상","가상 공급사가 계약 갱신 때 가격을 올려 다음 달 소재 제조 원가가 높아졌다."],
+    [-5,"포장 중량 오차로 재계량","일부 분말 포대의 중량을 다시 확인하면서 창고 작업 비용이 늘었다."],
+    [-10,"신규 양극재 고객 승인 보류","충전 반복 시험에서 편차가 발생해 고객사가 추가 시료 제출을 요구했다."],
+    [-10,"전기차 생산 축소로 발주 감소","가상 완성차 업체가 조립 목표를 낮추자 배터리 고객사도 소재 주문을 줄였다."],
+    [-10,"원료 장기 계약 단가 부담","원료 시세가 하락했지만 기존 고정가 계약 때문에 경쟁사보다 높은 비용을 부담한다."],
+    [-10,"혼합 설비 고장으로 대량 출하 지연","주력 라인의 교반기를 교체하기로 하면서 이번 달 고객 인도량이 감소한다."],
+    [-17,"주력 소재 품질 이탈로 출하 중단","여러 생산분에서 성분 비율이 허용 범위를 벗어나 전체 출하를 멈추고 검사를 시작했다."],
+    [-17,"배터리 합작 공장 계획 취소","가상 고객사가 공장 건설을 철회해 전용 소재 라인이 예정했던 장기 주문을 잃었다."]
+  ],
+  "035720": [
+    [5,"메신저 선물 예약 기능 흥행","생일 선물을 미리 결제하는 이용자가 늘면서 입점 상점의 거래액이 증가했다."],
+    [5,"이모티콘 작가 기획전 매진","한정 판매 묶음이 빠르게 소진돼 창작자 상품 수수료가 늘었다."],
+    [5,"택시 합승 예약 이용 증가","가상 통근 노선의 아침 예약이 늘어 빈 좌석과 배차 비용이 줄었다."],
+    [5,"소상공인 채널 유료 구독 증가","단골에게 예약 알림을 보내는 가게가 늘면서 사업자용 구독 매출이 높아졌다."],
+    [5,"공연 알림으로 잔여석 판매 증가","메신저 알림에서 바로 예매할 수 있게 되자 빈 좌석의 결제율이 올랐다."],
+    [5,"음악 가족 요금제 재가입 증가","만료 전 알림을 개선한 뒤 여러 명이 함께 쓰는 요금제의 갱신율이 높아졌다."],
+    [10,"게임 신작 초반 흥행","가상 협동 게임이 출시 주말에 유료 아이템 판매 목표를 크게 넘겼다."],
+    [10,"지역 교통패스 결제사 선정","가상 교통망에 코코아 결제가 도입돼 정기권 결제 수수료 수입이 늘어난다."],
+    [10,"공연장 연간 예매 계약 체결","가상 공연장 운영사가 주요 행사 전 좌석을 코코아 예매로 판매하기로 했다."],
+    [10,"해외 캐릭터 상품권 판매","가상 완구사가 코코아 캐릭터를 쓴 상품의 해외 제작·판매권을 선구매했다."],
+    [17,"전국 가맹 연합 결제 계약 확보","가상 소매점 연합이 코코아를 기본 결제사로 선정해 대규모 신규 거래가 유입될 전망이다."],
+    [17,"인기 게임 해외 배급권 대형 계약","가상 배급사가 여러 지역의 독점 출시권을 확보하며 대규모 계약금을 지급했다."],
+    [-5,"선물 배송 지연 보상 지급","일부 기념일 선물이 제때 도착하지 않아 구매자에게 보상 쿠폰을 지급한다."],
+    [-5,"이모티콘 묶음 판매 부진","새 구독 상품의 전환율이 낮아 프로모션 기간을 늘리기로 했다."],
+    [-5,"공연 취소로 예매 수수료 환급","가상 공연 일정이 취소돼 이미 판매한 표의 결제와 수수료를 돌려준다."],
+    [-5,"택시 배차 할인비 증가","비 오는 날의 할인 행사로 예상보다 많은 호출에 보조금을 지급했다."],
+    [-5,"음원 계약 갱신 단가 상승","가상 음원 공급사와의 새 계약에서 곡 재생당 지급 비용이 높아졌다."],
+    [-5,"광고 메시지 예약 감소","주요 상점들이 발송 횟수를 줄여 사업자 메시지 이용료 매출이 감소했다."],
+    [-10,"결제 정산 지연으로 가맹점 보상","입금 처리가 밀리면서 코코아가 가상 가맹점의 수수료를 한시적으로 면제한다."],
+    [-10,"기대작 출시 일정 연기","게임의 저장 오류를 고치기 위해 출시를 미루면서 분기 매출 계획을 낮췄다."],
+    [-10,"택시 조합 대규모 제휴 종료","가상 택시 조합이 별도 배차망으로 옮겨 이용 가능한 차량 수가 줄었다."],
+    [-10,"음악 독점 콘텐츠 계약 무산","가상 음반사의 새 앨범을 먼저 공개하려던 협상이 결렬돼 사전 구독권을 환불한다."],
+    [-17,"메신저 장기 장애로 연계 매출 급감","가상 메신저의 접속 장애가 결제와 선물 서비스까지 번져 거래 손실과 보상 비용이 커졌다."],
+    [-17,"주력 게임 서비스권 회수","가상 개발사가 장기 운영 계약을 종료해 대표 게임의 차기 시즌 매출이 빠졌다."]
+  ]
+};
+
+function scheduleBulletins(start) {
+  const entries = Object.entries(marketBulletins).flatMap(([code, articles]) =>
+    articles.map(([move, title, story]) => ({code, move, title, story})));
+  const events = [];
+  let remaining = 0;
+  // All clients draw from the same deck without replacement, using absolute KST slots.
+  for (let minute = 5; minute < 1440; minute += 5) {
+    const time = start + minute * 60000;
+    const id = time / 60000;
+    if (marketSample(id * 2) % 4 !== 0) continue;
+    if (!remaining) remaining = entries.length;
+    const index = marketSample(id * 2 + 1) % remaining;
+    const article = entries[index];
+    remaining--;
+    entries[index] = entries[remaining];
+    entries[remaining] = article;
+    events.push({...article, id, time});
   }
-  eventQueue.sort((a,b)=>a.time-b.time || a.id-b.id);
-  if (advanceMarket(marketNow(),rewind)) refreshTrades();
+  return events;
 }
 
-const newsToggle = byId("news-toggle");
-const newsStatus = byId("news-status");
-const newsNote = byId("news-note");
 const newsFeed = byId("news-feed");
-const newsIdle = "로그인 후 생성에 참여할 수 있습니다. 발생한 사건은 모든 기기에 반영됩니다.";
-let newsAvailable=false;
-let newsSession = null;
 let lastNewsId = -1;
-function stopNews(note = "") {
-  if (newsSession) clearTimeout(newsSession.timer);
-  newsSession = null;
-  newsToggle.setAttribute("aria-pressed","false");
-  newsToggle.textContent = "자동 생성 참여";
-  newsToggle.hidden = !newsAvailable;
-  newsStatus.textContent = !newsAvailable ? "AI 연결 준비 중 · 기본 모의 시세 적용" :
-    cloudAccount ? "참여자 접속 시 매분 25% 확률 · 하루 최대 30건" : newsIdle;
-  newsNote.textContent = note;
-  newsNote.hidden = !note;
-}
-
-function validNews(event) {
-  if (!stockByCode.has(event?.code) || !Number.isSafeInteger(event.id) || event.id<0 ||
-      !Number.isSafeInteger(event.time) ||
-      ![5,10,17].includes(Math.abs(event.move)) || !Number.isInteger(event.move) ||
-      typeof event.title!=="string" || !event.title.trim() || event.title.length>48 ||
-      typeof event.story!=="string" || !event.story.trim() || event.story.length>160) return false;
-  return true;
-}
 function applyNews(event) {
-  if (!validNews(event) || event.id<=lastNewsId) return false;
+  if (event.id<=lastNewsId) return false;
   const stock = stockByCode.get(event.code);
   lastNewsId = event.id;
   const before = stock.price;
@@ -929,56 +1039,6 @@ function applyNews(event) {
   return true;
 }
 
-async function pollNews(session) {
-  if (session!==newsSession || session.account!==cloudAccount || session.busy) return;
-  clearTimeout(session.timer);
-  if (document.hidden || !canChangeAccount() || !navigator.onLine) {
-    newsStatus.textContent = "화면과 계좌가 준비되면 다시 확인합니다.";
-    session.timer=setTimeout(()=>pollNews(session),15000);
-    return;
-  }
-  session.busy=true;
-  let delay=20000;
-  try {
-    const {data,error}=await backend.functions.invoke("krx-news",{body:{},signal:AbortSignal.timeout(42000)});
-    if (session!==newsSession || session.account!==cloudAccount) return;
-    if (error) {
-      if (error.context?.status===404) return stopNews("속보 서버 준비 중입니다. 일반 모의 시세는 계속됩니다.");
-      if (error.context?.status===401) return stopNews("로그인 상태를 확인해 주세요.");
-      throw error;
-    }
-    if (data?.status==="disabled") return stopNews("관리자가 OpenAI 연결을 완료하면 사용할 수 있습니다.");
-    if (data?.status==="login") return stopNews("로그인 상태를 확인해 주세요.");
-    if (!data || !["published","quiet","writing","limit","unavailable"].includes(data.status)) throw Error("response");
-    if (data.event) mergeEvents([data.event]);
-    if (data.status==="limit") return stopNews("오늘의 생성 한도에 도달했습니다. 한국 시간 자정 이후 다시 켜 주세요.");
-    if (data.status==="unavailable") return stopNews("속보 생성에 실패했습니다. 일반 모의 시세는 계속됩니다.");
-    newsStatus.textContent = data.status==="writing"?"AI가 가상 사건을 작성하고 있습니다.":"자동 속보 켜짐 · 매분 25% 확률 · 가상 사건만 표시";
-    if (data.status==="writing") delay=5000;
-    session.failures=0;
-  } catch {
-    if (session!==newsSession) return;
-    if (++session.failures>=2) return stopNews("속보 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
-    newsStatus.textContent="속보 서버 연결을 다시 시도합니다.";
-  } finally {
-    session.busy=false;
-    if (session===newsSession) session.timer=setTimeout(()=>pollNews(session),delay);
-  }
-}
-newsToggle.addEventListener("click",()=>{
-  if (newsSession) return stopNews();
-  if (checkingSession) return showToast("로그인 확인 중입니다.");
-  if (!cloudAccount) return byId("open-auth").click();
-  if (!canChangeAccount()) return showToast("계좌 동기화를 먼저 확인해 주세요.");
-  if (!confirm("OpenAI로 작성한 가상 사건이 모의 시세와 미체결 주문에 영향을 줍니다. 운영자의 API 비용이 발생할 수 있습니다. 미성년자는 보호자 동의를 받은 경우에만 켜 주세요. 자동 속보를 켤까요?")) return;
-  newsNote.hidden=true;
-  newsToggle.textContent="생성 참여 중지";
-  newsToggle.setAttribute("aria-pressed","true");
-  newsStatus.textContent="속보 서버 확인 중";
-  newsSession={account:cloudAccount,failures:0,busy:false};
-  void pollNews(newsSession);
-});
-
 let syncingClock=false;
 let nextSync;
 async function syncMarket() {
@@ -986,9 +1046,7 @@ async function syncMarket() {
   syncingClock=true;
   clearTimeout(nextSync);
   const previousPrice=selectedStock.price;
-  let wait=300000;
   try {
-    let snapshot;
     const start=Date.now();
     try {
       const url=document.querySelector('meta[name="supabase-url"]').content;
@@ -997,17 +1055,10 @@ async function syncMarket() {
         headers:{apikey},cache:"no-store",signal:AbortSignal.timeout(3200)
       });
       if (!response.ok) throw Error("offline");
-      snapshot=await response.json();
-      if (!Number.isSafeInteger(snapshot.now) || !Array.isArray(snapshot.events)) throw Error("clock");
+      const snapshot=await response.json();
+      if (!Number.isSafeInteger(snapshot.now)) throw Error("clock");
       clockOffset=snapshot.now+Math.round((Date.now()-start)/2)-Date.now();
-      if (newsAvailable!==snapshot.enabled) {
-        newsAvailable=snapshot.enabled===true;
-        stopNews();
-      }
-      wait=newsAvailable?20000:300000;
     } catch {
-      snapshot=null;
-      if (newsAvailable) wait=15000;
       const t=Date.now();
       const response=await fetch("./index.html?clock="+t,{method:"HEAD",cache:"no-store",signal:AbortSignal.timeout(2500)});
       const serverTime=Date.parse(response.headers.get("date")||"");
@@ -1015,8 +1066,7 @@ async function syncMarket() {
         clockOffset=serverTime+500+Math.round((Date.now()-t)/2)-Date.now();
       }
     }
-    if (snapshot) mergeEvents(snapshot.events);
-    else simulateTick();
+    simulateTick();
   } catch {
     // With no network, continue from the most recent verified time offset.
     simulateTick();
@@ -1026,7 +1076,7 @@ async function syncMarket() {
     syncingClock=false;
     renderOrderForm();
     setCancelAvailability();
-    if (!document.hidden) nextSync=setTimeout(syncMarket,wait);
+    if (!document.hidden) nextSync=setTimeout(syncMarket,300000);
   }
 }
 
@@ -1633,7 +1683,6 @@ function changeSession(user) {
     account = loadAccount();
   }
   showAccountMode(user ? "계좌 불러오는 중" : "이 기기에 저장");
-  stopNews();
   renderBalance();
   renderOrderTables();
   if (user) void syncCloudAccount();
@@ -1761,7 +1810,6 @@ byId("sign-out").addEventListener("click", async () => {
 
 advanceMarket(marketNow());
 orderPrice.value=selectedStock.price;
-stopNews();
 showAccountMode("로그인 상태 확인 중");
 renderOrderTables();
 renderMarket();
