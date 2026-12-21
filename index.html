@@ -226,6 +226,10 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 .board-quote{padding:12px;overflow:hidden}
 .board-quote h3{margin:0;font-size:.9em}
 .board-quote p{margin:5px 0;font-size:.66em;font-variant-numeric:tabular-nums}
+.board-quote .board-price{display:block;font-size:clamp(16px,1.45vw,29px);line-height:1.2}
+.board-quote .board-delta{display:inline-block;font-size:.75em;margin-top:3px;font-weight:700}
+.board-quote .board-range{color:var(--dim)}
+.board-quote .board-range span{display:inline-block;margin-right:.55em}
 .board-plot,.board-plot canvas.local-chart{width:100%;height:clamp(220px,26vh,380px);display:block}
 body[data-board]>:is(header,main,nav,footer,.news,#sync-notice){display:none}
 body[data-board] #news-popup{width:min(710px,calc(100% - 24px));font-size:clamp(18px,2vw,34px);padding:20px 54px 20px 22px}
@@ -239,9 +243,11 @@ body[data-board] #news-popup strong{font-size:1.2em}
   .board-grid h2{margin-bottom:8px}
   .board-grid>section:first-child{display:flex;flex-direction:column}
   #board-quotes{flex:1;min-height:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:4px}
-  .board-quote{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:baseline;gap:0 12px;min-height:0;padding:3px 7px}
-  .board-quote p{margin:0}
-  .board-quote .board-plot{grid-column:1/-1;align-self:stretch}
+  .board-quote{display:grid;grid-template-columns:clamp(156px,16vw,250px) minmax(0,1fr);align-items:stretch;gap:0 10px;min-height:0;padding:4px 8px}
+  .board-quote h3{font-size:.8em}
+  .board-quote p{margin:3px 0 0;line-height:1.25}
+  .board-quote .board-info{align-self:center}
+  .board-quote .board-plot{align-self:stretch}
   .board-plot{flex:1;min-height:0;height:auto;position:relative}
   .board-plot canvas.local-chart{position:absolute;inset:0;height:100%}
   .board-grid table{font-size:clamp(12px,1.05vw,19px);line-height:1.25}
@@ -1900,14 +1906,20 @@ function initializeBoardCharts() {
     card.className="board-quote";
     const title=document.createElement("h3");
     title.textContent=stock.name+" · "+stock.code;
+    const info=document.createElement("div");
+    info.className="board-info";
+    const price=document.createElement("strong");
+    const delta=document.createElement("span");
     const stats=document.createElement("p");
+    stats.className="board-range";
+    info.append(title,price,delta,stats);
     const plot=document.createElement("div");
     plot.className="board-plot";
     plot.setAttribute("role","img");
     plot.setAttribute("aria-label",stock.name+" 주가 일봉 차트");
-    card.append(title,stats,plot);
+    card.append(info,plot);
     grid.append(card);
-    const entry={stock,stats};
+    const entry={stock,price,delta,stats};
     if (window.LightweightCharts) {
       Object.assign(entry,createMarketChart(plot,false));
     } else {
@@ -1924,15 +1936,19 @@ function initializeBoardCharts() {
 function renderBoardQuotes() {
   byId("board-clock").textContent=byId("market-time").textContent;
   for (const entry of boardCharts) {
-    const {stock,stats,canvas,chart,candleSeries}=entry;
+    const {stock,price,delta,stats,canvas,chart,candleSeries}=entry;
     const live=stock.liveCandle;
     const change=stock.price-stock.previousClose;
-    const price=document.createElement("b");
-    price.className=directionClass(change);
-    price.textContent=number.format(stock.price)+" "+percent.format(change/stock.previousClose);
-    stats.replaceChildren(
-      "시가 "+number.format(live.open)+" · 고가 "+number.format(live.high)+" · 저가 "+number.format(live.low)+" · 현재가 ",
-      price," · 거래량 "+number.format(live.volume)+"주");
+    price.className="board-price "+directionClass(change);
+    price.textContent=number.format(stock.price)+"원";
+    delta.className="board-delta "+directionClass(change);
+    delta.textContent=change===0?"보합":(change>0?"▲ ":"▼ ")+percent.format(change/stock.previousClose);
+    const metrics=[["시가",live.open],["고가",live.high],["저가",live.low],["거래량",live.volume]];
+    stats.replaceChildren(...metrics.map(([label,value])=>{
+      const item=document.createElement("span");
+      item.textContent=label+" "+number.format(value)+(label==="거래량"?"주":"");
+      return item;
+    }));
     if (canvas) {
       drawLocalChart(canvas,stock,false);
     } else if (entry.history!==stock.history) {
