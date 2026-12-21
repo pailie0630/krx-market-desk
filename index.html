@@ -920,11 +920,11 @@ function simulateTick() {
   renderBerryEvent(now);
 }
 
-// One shared draw per five-minute slot. The listing lasts ten seconds.
+// One shared draw per minute. The listing lasts ten seconds.
 function berryAt(now) {
-  const slot=Math.floor(now/300000);
-  if (marketSample(slot*2+0x51b37) % 10000 !== 0) return null;
-  const second=Math.floor((now-slot*300000)/1000);
+  const slot=Math.floor(now/60000);
+  if (marketSample(slot*2+0x51b37) % 100 !== 0) return null;
+  const second=Math.floor((now-slot*60000)/1000);
   if (second>=30) return null;
   if (second>=10) return {second,price:0};
   const price=second<8 ? Math.round(100000*Math.pow(300000,second/8)) : 30000000000;
