@@ -193,7 +193,7 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 <div id="toast" role="alert" hidden></div>
 <header>
 <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>마켓 데스크 <span class="badge">모의투자</span></div>
-<h1><span id="symbol-name">삼성전자</span> <small id="symbol-code">005930</small><select id="pick-stock" aria-label="종목 변경"></select></h1>
+<h1><span id="symbol-name">성민전자</span> <small id="symbol-code">005930</small><select id="pick-stock" aria-label="종목 변경"></select></h1>
 <strong id="symbol-price" class="price up">72,400</strong><b id="symbol-change" class="up">▲ 1,200　+1.69%</b>
 <span class="muted">거래량 <span id="symbol-volume">12,845,320</span>주</span>
 <div class="end auth-bar">
@@ -344,11 +344,11 @@ function createStock(code, name, previousClose, price, volume) {
 }
 
 const stocks = [
-  createStock("005930", "삼성전자", 71_200, 72_400, 12_845_320),
-  createStock("000660", "SK하이닉스", 183_000, 181_500, 3_142_650),
-  createStock("035420", "NAVER", 208_000, 209_000, 924_850),
-  createStock("247540", "에코프로비엠", 132_000, 133_500, 1_270_430),
-  createStock("035720", "카카오", 48_400, 47_800, 2_241_090)
+  createStock("005930", "성민전자", 71_200, 72_400, 12_845_320),
+  createStock("000660", "sky하이닉스", 183_000, 181_500, 3_142_650),
+  createStock("035420", "NOVER", 208_000, 209_000, 924_850),
+  createStock("247540", "에코브로비엠", 132_000, 133_500, 1_270_430),
+  createStock("035720", "코코아", 48_400, 47_800, 2_241_090)
 ];
 
 const byId = (id) => document.getElementById(id);
