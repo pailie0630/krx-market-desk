@@ -236,9 +236,9 @@ input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
 <button type="button" id="use-server">서버 계좌 불러오기</button>
 </div>
 <dialog id="auth-dialog" aria-labelledby="auth-title">
-<div class="row"><h2 id="auth-title">이메일 계정</h2><button type="button" id="auth-close" aria-label="닫기">닫기</button></div>
+<div class="row"><h2 id="auth-title">모의투자 계정</h2><button type="button" id="auth-close" aria-label="닫기">닫기</button></div>
 <form id="auth-form">
-<label>이메일<input id="auth-email" type="email" autocomplete="username" required></label>
+<label>아이디<input id="auth-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></label>
 <label>비밀번호<input id="auth-password" type="password" autocomplete="current-password" required></label>
 <p id="auth-message" role="status"></p>
 <div class="order-actions">
@@ -948,7 +948,7 @@ async function pollNews(session) {
       throw error;
     }
     if (data?.status==="disabled") return stopNews("관리자가 OpenAI 연결을 완료하면 사용할 수 있습니다.");
-    if (data?.status==="login") return stopNews("이메일 인증과 로그인을 확인해 주세요.");
+    if (data?.status==="login") return stopNews("로그인 상태를 확인해 주세요.");
     if (!data || !["published","quiet","writing","limit","unavailable"].includes(data.status)) throw Error("response");
     if (data.event) mergeEvents([data.event]);
     if (data.status==="limit") return stopNews("오늘의 생성 한도에 도달했습니다. 한국 시간 자정 이후 다시 켜 주세요.");
@@ -1461,7 +1461,7 @@ function canChangeAccount() {
 
 function showAccountMode(status) {
   const userLabel = byId("account-user");
-  userLabel.textContent = cloudAccount?.user.email ?? "";
+  userLabel.textContent = cloudAccount?.user.app_metadata?.krx_username ?? cloudAccount?.user.email ?? "";
   userLabel.hidden = !cloudAccount;
   byId("sign-out").hidden = !cloudAccount;
   byId("sign-out").disabled = !cloudAccount || cloudAccount.working;
@@ -1663,7 +1663,7 @@ function initializeAuth() {
 
 byId("open-auth").addEventListener("click", () => {
   authMessage.textContent = backend
-    ? "이메일 계정을 사용하면 다른 기기에서 같은 모의 계좌를 열 수 있습니다."
+    ? "아이디는 영문, 숫자, 밑줄(_)로 3~24자, 비밀번호는 8자 이상으로 정해 주세요."
     : "온라인 계좌에 연결할 수 없습니다. 인터넷 연결을 확인하고 새로고침해 주세요.";
   byId("auth-login").disabled = !backend;
   byId("auth-signup").disabled = !backend;
@@ -1675,10 +1675,14 @@ authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!backend) return;
   const signup = event.submitter?.value === "signup";
-  const email = byId("auth-email").value.trim();
+  const username = byId("auth-username").value.trim().toLowerCase();
   const password = byId("auth-password").value;
-  if (signup && password.length < 8) {
-    authMessage.textContent = "회원가입 비밀번호는 8자 이상 입력해 주세요.";
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+    authMessage.textContent = "아이디는 영문, 숫자, 밑줄(_)로 3~24자 입력해 주세요.";
+    return;
+  }
+  if (signup && (password.length < 8 || new TextEncoder().encode(password).length > 72 || password.includes("\0"))) {
+    authMessage.textContent = "비밀번호는 8자 이상, 최대 72바이트로 입력해 주세요.";
     return;
   }
 
@@ -1686,29 +1690,35 @@ authForm.addEventListener("submit", async (event) => {
   byId("auth-signup").disabled = true;
   authMessage.textContent = signup ? "가입 요청 중" : "로그인 중";
   try {
-    const credentials = { email, password };
-    const { data, error } = signup
-      ? await backend.auth.signUp(credentials)
-      : await backend.auth.signInWithPassword(credentials);
-    if (error) {
-      if (signup && error.code === "email_address_not_authorized") {
-        authMessage.textContent = "현재 프로젝트의 기본 메일 발송은 Supabase 팀 이메일만 지원합니다.";
+    if (signup) {
+      const url = document.querySelector('meta[name="supabase-url"]').content;
+      const apikey = document.querySelector('meta[name="supabase-publishable-key"]').content;
+      const response = await fetch(url + "/functions/v1/krx-signup", {
+        method: "POST",
+        headers: { apikey, "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const { status } = await response.json();
+      if (!response.ok || status !== "created") {
+        const messages = {
+          taken: "이미 사용 중인 아이디입니다. 본인의 계정이면 로그인을 눌러 주세요.",
+          limited: "가입 요청이 많습니다. 잠시 후 다시 시도해 주세요.",
+          invalid: "다른 아이디 또는 더 안전한 비밀번호를 입력해 주세요."
+        };
+        authMessage.textContent = messages[status] ?? "가입을 완료할 수 없습니다. 잠시 후 다시 시도해 주세요.";
         return;
       }
-      if (signup && error.code === "over_email_send_rate_limit") {
-        authMessage.textContent = "이메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.";
-        return;
-      }
-      authMessage.textContent = signup
-        ? "가입 요청을 처리하지 못했습니다. 이메일과 비밀번호를 확인해 주세요."
-        : "로그인에 실패했습니다. 이메일, 비밀번호, 이메일 인증 여부를 확인해 주세요.";
+    }
+    const { data, error } = await backend.auth.signInWithPassword({
+      email: username + "@market-desk.invalid", password
+    });
+    if (error || !data?.session) {
+      authMessage.textContent = signup ? "가입했습니다. 로그인 버튼을 눌러 다시 시도해 주세요." :
+        "로그인에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.";
       return;
     }
-    if (data.session) changeSession(data.session.user);
-    else {
-      byId("auth-password").value = "";
-      authMessage.textContent = "받은 편지함의 가입 확인 링크를 연 뒤, 이 앱으로 돌아와 로그인해 주세요.";
-    }
+    changeSession(data.session.user);
   } catch {
     authMessage.textContent = "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
   } finally {
