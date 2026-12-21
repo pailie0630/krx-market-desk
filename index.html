@@ -1461,7 +1461,7 @@ function canChangeAccount() {
 
 function showAccountMode(status) {
   const userLabel = byId("account-user");
-  userLabel.textContent = cloudAccount?.user.app_metadata?.krx_username ?? cloudAccount?.user.email ?? "";
+  userLabel.textContent = cloudAccount?.user.app_metadata?.krx_username ?? "";
   userLabel.hidden = !cloudAccount;
   byId("sign-out").hidden = !cloudAccount;
   byId("sign-out").disabled = !cloudAccount || cloudAccount.working;
@@ -1652,7 +1652,16 @@ function initializeAuth() {
     checkingSession = true;
     showAccountMode("로그인 상태 확인 중");
     backend.auth.onAuthStateChange((_, session) => {
-      setTimeout(() => changeSession(session?.user), 0);
+      setTimeout(() => {
+        const user = session?.user;
+        if (user && !user.app_metadata?.krx_username) {
+          // Old email accounts can still have a session cached in a browser.
+          changeSession();
+          void backend.auth.signOut({ scope: "local" }).catch(() => {});
+          return;
+        }
+        changeSession(user);
+      }, 0);
     });
   } catch {
     backend = undefined;
