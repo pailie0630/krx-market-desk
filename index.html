@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="supabase-url" content="https://lhmozhrkohzfizihspmi.supabase.co">
+<meta name="supabase-publishable-key" content="sb_publishable_ak6Yh5ZN2h_2LKfZfqwzsw_MNWcv4P9">
+<title>KRX 모의투자 | 마켓 데스크</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!--
+TradingView Lightweight Charts™
+Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
+-->
+<script defer src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#293345;--dim:#99a9c0;--red:#ff6377;--blue:#62a5ff;--mint:#51dfc3}
+body{margin:0;background:#080d16;color:#e6edf7;font:13px/1.45 system-ui,"Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
+header,section,aside,article{background:#111926;border:1px solid var(--line);border-radius:8px;min-width:0}
+header,main{margin:10px}
+header,.row,h2,nav{display:flex;align-items:center;gap:14px}
+header{padding:14px 18px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+button,input,select{min-width:0}
+button{white-space:nowrap}
+h1{font-size:19px}
+h2,nav{padding:0 14px;height:43px;font-size:14px;font-weight:650;border-bottom:1px solid var(--line)}
+small,.muted,th,label{color:var(--dim);font-size:12px}
+.brand{display:flex;align-items:center;gap:9px;padding-right:18px;border-right:1px solid var(--line);font-size:16px;font-weight:750}
+.logo{display:flex;align-items:end;gap:3px;transform:skew(-12deg)}
+.logo i{width:5px;height:10px;background:var(--mint)}
+.logo i:nth-child(2){height:17px}.logo i:last-child{height:23px}
+.badge{color:var(--mint);background:#153638;padding:4px 9px;border-radius:5px;font-size:12px}
+.end{margin-left:auto}
+.up{color:var(--red)}.down{color:var(--blue)}
+.price{font-size:24px;letter-spacing:-.5px}
+main{display:grid;grid-template-columns:245px minmax(400px,1fr) 310px;grid-template-rows:minmax(460px,1fr) auto;gap:9px;min-height:calc(100vh - 100px)}
+aside{grid-area:1/3/3/4;overflow:hidden}
+.account{grid-column:1/3;overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:right;padding:10px;border-bottom:1px solid #202b3c}
+th{background:#151f2f;font-weight:500;padding-block:7px}
+th:first-child,td:first-child{text-align:left}
+.selected{background:#1d3345;box-shadow:inset 3px 0 var(--mint)}
+button,input,select{font:inherit;color:inherit;background:#192436;border:1px solid #334157;border-radius:5px;padding:6px 10px}
+.symbol-button{padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.symbol-button:hover{color:var(--mint)}
+.symbol-button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button:disabled,input:disabled,select:disabled{opacity:.65;cursor:default}
+button:not(:disabled){cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.quote-price{width:100%;padding:1px 3px;border:0;background:none;color:inherit}
+.quote-price:hover{background:#ffffff15}
+.order-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.order-actions [aria-pressed="true"]{border-color:currentColor;background:#253248}
+.ratios{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.ratios button{padding-inline:3px}
+#submit-order{width:100%;color:white}
+#reset-account{padding:4px 7px;font-size:12px}
+.auth-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#account-user{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#auth-dialog{width:min(420px,calc(100% - 24px));padding:18px;margin:auto;background:#111926;color:#e6edf7;border:1px solid var(--line);border-radius:8px}
+#auth-dialog::backdrop{background:#080d16c9}
+#auth-dialog h2{padding:0;height:auto;border:0}
+#auth-form{padding:12px 0 0}
+#auth-form label{grid-template-columns:70px 1fr}
+#auth-form input{text-align:left}
+#auth-message{min-height:2em;color:var(--dim)}
+#auth-close{margin-left:auto}
+#toast{position:fixed;z-index:20;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #ff6377;border-radius:8px;background:#551d2a;color:#fff;box-shadow:0 8px 24px #0006;pointer-events:none}
+[hidden]{display:none!important}
+.empty-message{text-align:center!important;color:var(--dim)}
+.scroll-table{overflow-x:auto}
+.account nav{gap:10px;white-space:nowrap}
+.account td button{padding:2px 6px}
+nav button{height:100%;padding:0 3px;color:var(--dim);background:none;border:0;border-radius:0}
+nav .active{color:var(--mint);border-bottom:2px solid currentColor}
+.chart{display:flex;flex-direction:column;overflow:hidden}
+.legend{padding:12px 15px;flex-wrap:wrap;gap:10px;font-size:12px}
+.plot{position:relative;flex:1;min-height:330px;min-width:0}
+.chart-status{display:grid;place-items:center;min-height:330px;padding:16px;text-align:center;color:var(--dim)}
+.book{table-layout:fixed;font-size:12px}
+.book :is(th,td){text-align:center;padding:2px 5px;height:21px}
+.book td:nth-child(2){font-weight:700}
+.ask td:nth-child(2){background:#162e4a;color:var(--blue)}
+.bid td:nth-child(2){background:#39212e;color:var(--red)}
+.ask td:first-child{text-align:right;background:linear-gradient(to left,#214774 var(--w),transparent var(--w))}
+.bid td:last-child{text-align:left;background:linear-gradient(to right,#632d40 var(--w),transparent var(--w))}
+.book .empty td:nth-child(2){color:var(--dim)}
+form{padding:12px;display:grid;gap:9px}
+label{display:grid;grid-template-columns:60px 1fr;align-items:center}
+input,select{width:100%;text-align:right;color:#edf2fa;font-size:13px}
+.buy,.sell{flex:1;font-weight:700;padding:9px;background:#be354d;border:0}
+.sell{background:#2566ba}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px}
+.summary b{display:block;font-size:16px;margin-top:3px}
+.summary b{overflow-wrap:anywhere}
+.notice{display:flex;align-items:center;gap:10px;margin:10px;padding:12px 16px;background:#30271e;border:1px solid #825e36;color:#ffdcaa;border-radius:8px;flex-wrap:wrap}
+.notice p{flex:1 1 300px}
+.history-tools{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+.history-tools select{width:auto;text-align:left}
+.account nav{overflow-x:auto}
+.watch{overflow:auto}
+.plot canvas.local-chart{position:absolute;inset:0;width:100%;height:100%}
+#sync-status.warn{color:#ffcf8b}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto 1fr}aside{grid-area:1/2/3/3}.watch{max-height:215px;overflow:auto}.chart{min-height:420px}.account{grid-column:1/-1}}
+@media(max-width:700px){main{display:flex;flex-direction:column}header{gap:9px;padding:12px}.brand{width:100%;border:0}.summary{grid-template-columns:1fr 1fr;gap:10px}.account nav{gap:7px;padding-inline:8px;font-size:13px}.account table{min-width:610px}.auth-bar{width:100%}.auth-bar #account-user{max-width:100%}.watch{max-height:none}}
+</style>
+</head>
+<body>
+<div id="toast" role="alert" hidden></div>
+<header>
+<div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>마켓 데스크 <span class="badge">모의투자</span></div>
+<h1><span id="symbol-name">삼성전자</span> <small id="symbol-code">005930</small></h1>
+<strong id="symbol-price" class="price up">72,400</strong><b id="symbol-change" class="up">▲ 1,200　+1.69%</b>
+<span class="muted">거래량 <span id="symbol-volume">12,845,320</span>주</span>
+<div class="end auth-bar">
+<span class="muted" id="account-user" hidden></span>
+<span id="sync-status" class="muted" role="status">이 기기에 저장</span>
+<button type="button" id="sync-account" hidden>동기화</button>
+<button type="button" id="open-auth">로그인 / 회원가입</button>
+<button type="button" id="sign-out" hidden>로그아웃</button>
+</div>
+</header>
+<div id="sync-notice" class="notice" role="alert" hidden>
+<p id="sync-detail"></p>
+<button type="button" id="backup-draft">이 탭 사본 저장</button>
+<button type="button" id="use-server">서버 계좌 불러오기</button>
+</div>
+<dialog id="auth-dialog" aria-labelledby="auth-title">
+<div class="row"><h2 id="auth-title">이메일 계정</h2><button type="button" id="auth-close" aria-label="닫기">닫기</button></div>
+<form id="auth-form">
+<label>이메일<input id="auth-email" type="email" autocomplete="username" required></label>
+<label>비밀번호<input id="auth-password" type="password" autocomplete="current-password" required></label>
+<p id="auth-message" role="status"></p>
+<div class="order-actions">
+<button type="submit" id="auth-login" value="login">로그인</button>
+<button type="submit" id="auth-signup" value="signup">회원가입</button>
+</div>
+</form>
+</dialog>
+<main>
+<section class="watch">
+<h2>관심종목 <small id="symbol-count" class="end"></small></h2>
+<table><thead><tr><th>종목명</th><th>현재가</th><th>등락률</th></tr></thead>
+<tbody id="watchlist"></tbody></table>
+</section>
+<section class="chart">
+<h2>주가 · 거래량 <small class="end" id="chart-mode">모의 일봉 · KRW</small></h2>
+<div class="row legend">
+<span>시가 <b id="chart-open">—</b></span>
+<span>고가 <b id="chart-high">—</b></span>
+<span>저가 <b id="chart-low">—</b></span>
+<span>현재가 <b id="chart-close">—</b></span>
+</div>
+<div id="chart" class="plot" role="group" aria-label="일봉 및 거래량 차트">
+<p id="chart-status" class="chart-status" role="status">차트를 불러오는 중입니다.</p>
+</div>
+</section>
+<aside>
+<h2>10호가 <small class="end">가격 · 원 / 잔량 · 주</small></h2>
+<table class="book"><thead><tr><th>매도 잔량</th><th>호가</th><th>매수 잔량</th></tr></thead>
+<tbody id="orderbook"></tbody></table>
+<h2>모의 주문 <small id="order-symbol" class="end"></small></h2>
+<form id="order" novalidate>
+<div class="order-actions" aria-label="매수 또는 매도">
+<button type="button" id="side-buy" class="up" aria-pressed="true">매수</button>
+<button type="button" id="side-sell" class="down" aria-pressed="false">매도</button>
+</div>
+<label>주문 유형<select id="order-type"><option value="limit">지정가</option><option value="market">시장가</option></select></label>
+<label>가격 (원)<input id="order-price" type="number" min="1" step="1" inputmode="numeric"></label>
+<label>수량 (주)<input id="order-quantity" type="number" min="1" step="1" inputmode="numeric"></label>
+<div id="quantity-ratios" class="ratios" aria-label="주문 가능 수량 비율">
+<button type="button" data-ratio="10">10%</button>
+<button type="button" data-ratio="25">25%</button>
+<button type="button" data-ratio="50">50%</button>
+<button type="button" data-ratio="100">최대</button>
+</div>
+<div class="row"><small>주문 가능</small><strong id="order-available" class="end"></strong></div>
+<div class="row"><small id="order-total-label">예상 결제액</small><strong id="order-total" class="end">—</strong></div>
+<button type="submit" id="submit-order" class="buy">매수 주문</button>
+</form>
+</aside>
+<section class="account">
+<nav aria-label="계좌">
+<button type="button" class="active" data-panel="balance" aria-controls="balance" aria-pressed="true">잔고</button>
+<button type="button" data-panel="pending" aria-controls="pending" aria-pressed="false">미체결<span id="pending-count"></span></button>
+<button type="button" data-panel="history" aria-controls="history" aria-pressed="false">체결내역</button>
+<button type="button" id="reset-account" class="end">계좌 초기화</button>
+</nav>
+<div id="balance">
+<div class="summary">
+<div><small>총자산</small><b id="equity"></b></div>
+<div><small>누적 손익</small><b id="net-profit"></b></div>
+<div><small title="매도 대금에서 매입 원가와 모의 거래 비용을 뺀 누적 금액">실현손익</small><b id="realized"></b></div>
+<div><small>평가손익</small><b id="unrealized"></b></div>
+<div><small>예수금</small><b id="cash"></b></div>
+<div><small>주문 가능 현금</small><b id="buying-power"></b></div>
+<div><small>평가금액</small><b id="market-value"></b></div>
+<div><small>보유 수익률</small><b id="return-rate"></b></div>
+</div>
+<div class="scroll-table">
+<table><thead><tr><th>종목명</th><th>보유</th><th>매도 가능</th><th>평균 매수단가</th><th>현재가</th><th>평가손익</th><th>수익률</th></tr></thead>
+<tbody id="holdings"></tbody></table>
+</div>
+</div>
+<div id="pending" class="scroll-table" hidden>
+<table><thead><tr><th>접수시각</th><th>종목명</th><th>구분</th><th>수량</th><th>지정가</th><th>주문 취소</th></tr></thead>
+<tbody id="open-orders"></tbody></table>
+</div>
+<div id="history" hidden>
+<div class="history-tools">
+<select id="filter-stock" aria-label="체결 종목"><option value="">전체 종목</option></select>
+<select id="filter-side" aria-label="체결 구분"><option value="">전체 구분</option><option value="buy">매수</option><option value="sell">매도</option></select>
+<small id="fill-count" role="status"></small>
+<button type="button" id="export-csv" class="end">CSV 저장</button>
+</div>
+<div class="scroll-table">
+<table><thead><tr><th>체결시각</th><th>종목명</th><th>구분</th><th>수량</th><th>체결가</th><th>수수료</th><th>거래세</th></tr></thead>
+<tbody id="fills"></tbody></table>
+</div>
+</div>
+</section>
+</main>
+<script>
+"use strict";
+
+function getTickSize(price) {
+  if (price < 2_000) return 1;
+  if (price < 5_000) return 5;
+  if (price < 20_000) return 10;
+  if (price < 50_000) return 50;
+  if (price < 200_000) return 100;
+  if (price < 500_000) return 500;
+  return 1_000;
+}
+
+function nextPrice(price, direction) {
+  // 아래 방향으로 구간을 넘을 때는 현재가보다 1원 낮은 구간의 단위를 쓴다.
+  return direction > 0
+    ? price + getTickSize(price)
+    : price - getTickSize(price - 1);
+}
+
+function createStock(code, name, previousClose, price, volume) {
+  const rawLower = previousClose * 70 / 100;
+  const rawUpper = previousClose * 130 / 100;
+  const lowerTick = getTickSize(rawLower);
+  const upperTick = getTickSize(rawUpper);
+
+  return {
+    code, name, previousClose, price, volume,
+    lowerLimit: Math.max(1, Math.ceil(rawLower / lowerTick) * lowerTick),
+    upperLimit: Math.floor(rawUpper / upperTick) * upperTick
+  };
+}
+
+const stocks = [
+  createStock("005930", "삼성전자", 71_200, 72_400, 12_845_320),
+  createStock("000660", "SK하이닉스", 183_000, 181_500, 3_142_650),
+  createStock("035420", "NAVER", 208_000, 209_000, 924_850),
+  createStock("247540", "에코프로비엠", 132_000, 133_500, 1_270_430),
+  createStock("035720", "카카오", 48_400, 47_800, 2_241_090)
+];
+
+const byId = (id) => document.getElementById(id);
+const stockByCode = new Map(stocks.map((stock) => [stock.code, stock]));
+const number = new Intl.NumberFormat("ko-KR");
+const signedNumber = new Intl.NumberFormat("ko-KR", { signDisplay: "exceptZero" });
+const orderTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+});
+const percent = new Intl.NumberFormat("ko-KR", {
+  style: "percent",
+  signDisplay: "exceptZero",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+const symbolName = document.getElementById("symbol-name");
+const symbolCode = document.getElementById("symbol-code");
+const symbolPrice = document.getElementById("symbol-price");
+const symbolChange = document.getElementById("symbol-change");
+const symbolVolume = document.getElementById("symbol-volume");
+const watchlist = document.getElementById("watchlist");
+const orderbook = document.getElementById("orderbook");
+const chartContainer = document.getElementById("chart");
+const chartStatus = document.getElementById("chart-status");
+const chartOpen = document.getElementById("chart-open");
+const chartHigh = document.getElementById("chart-high");
+const chartLow = document.getElementById("chart-low");
+const chartClose = document.getElementById("chart-close");
+const depth = 5;
+const historyLength = 50;
+const candleUp = "#ef4444";
+const candleDown = "#3b82f6";
+const sessionDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit"
+}).format(new Date());
+let selectedStock = stocks[0];
+let chart;
+let localCanvas;
+let candleSeries;
+let volumeSeries;
+const initialCash = 50_000_000;
+const storageKey = "krx-market-desk-account-v1";
+const orderForm = byId("order");
+const orderType = byId("order-type");
+const orderPrice = byId("order-price");
+const orderQuantity = byId("order-quantity");
+const buyButton = byId("side-buy");
+const sellButton = byId("side-sell");
+const submitButton = byId("submit-order");
+const toast = byId("toast");
+let side = "buy";
+let toastTimer;
+let storageWarningShown = false;
+const authDialog = byId("auth-dialog");
+const authForm = byId("auth-form");
+const authMessage = byId("auth-message");
+const syncStatus = byId("sync-status");
+let backend;
+let cloudAccount = null;
+let checkingSession = true;
+let localUnreadable = false;
+let account = loadAccount();
+
+for (const stock of stocks) {
+  stock.history = makeHistory(stock);
+  stock.liveCandle = {
+    time: sessionDate,
+    open: stock.previousClose,
+    high: Math.max(stock.previousClose, stock.price),
+    low: Math.min(stock.previousClose, stock.price),
+    close: stock.price,
+    volume: stock.volume
+  };
+}
+
+const watchRows = stocks.map((stock) => {
+  const row = watchlist.insertRow();
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "symbol-button";
+  button.textContent = stock.name;
+  button.addEventListener("click", () => {
+    if (selectedStock === stock) return;
+    selectedStock = stock;
+    orderPrice.value = stock.price;
+    orderQuantity.value = "";
+    renderMarket();
+    loadStockChart(stock);
+  });
+  row.insertCell().append(button);
+  return { row, button, price: row.insertCell(), change: row.insertCell() };
+});
+document.getElementById("symbol-count").textContent = `${stocks.length}개 종목`;
+
+const bookRows = Array.from({ length: depth * 2 }, (_, index) => {
+  const row = orderbook.insertRow();
+  row.className = index < depth ? "ask" : "bid";
+  const ask = row.insertCell();
+  const priceCell = row.insertCell();
+  const bid = row.insertCell();
+  const quote = document.createElement("button");
+  quote.type = "button";
+  quote.className = "quote-price";
+  quote.addEventListener("click", () => {
+    orderType.value = "limit";
+    orderPrice.value = quote.dataset.price;
+    setSide(index < depth ? "buy" : "sell");
+  });
+  priceCell.append(quote);
+  return { row, ask, quote, bid };
+});
+
+function directionClass(change) {
+  if (change > 0) return "up";
+  if (change < 0) return "down";
+  return "";
+}
+
+function renderWatchlist() {
+  stocks.forEach((stock, index) => {
+    const cells = watchRows[index];
+    const change = stock.price - stock.previousClose;
+    const color = directionClass(change);
+    const selected = stock === selectedStock;
+
+    cells.row.classList.toggle("selected", selected);
+    cells.button.setAttribute("aria-pressed", String(selected));
+    cells.price.className = color;
+    cells.change.className = color;
+    cells.price.textContent = number.format(stock.price);
+    cells.change.textContent = percent.format(change / stock.previousClose);
+  });
+}
+
+function renderHeader(stock) {
+  const change = stock.price - stock.previousClose;
+  const color = directionClass(change);
+  const sign = change > 0 ? "▲ " : change < 0 ? "▼ " : "";
+
+  symbolName.textContent = stock.name;
+  symbolCode.textContent = stock.code;
+  symbolPrice.textContent = number.format(stock.price);
+  symbolPrice.className = `price ${color}`;
+  symbolChange.textContent =
+    `${sign}${number.format(Math.abs(change))}　${percent.format(change / stock.previousClose)}`;
+  symbolChange.className = color;
+  symbolVolume.textContent = number.format(stock.volume);
+}
+
+function randomInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function moveByTicks(price, ticks) {
+  const direction = Math.sign(ticks);
+  for (let index = 0; index < Math.abs(ticks); index += 1) {
+    price = Math.max(1, nextPrice(price, direction));
+  }
+  return price;
+}
+
+function makeHistory(stock) {
+  const day = new Date(`${sessionDate}T00:00:00Z`);
+  const history = [];
+  let close = stock.previousClose;
+
+  // 전일 종가에서 거꾸로 생성해 과거 50개 일봉을 현재 세션에 연결한다.
+  while (history.length < historyLength) {
+    day.setUTCDate(day.getUTCDate() - 1);
+    const weekday = day.getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+
+    const open = moveByTicks(close, randomInt(-10, 10));
+    history.push({
+      time: day.toISOString().slice(0, 10),
+      open,
+      high: moveByTicks(Math.max(open, close), randomInt(1, 5)),
+      low: moveByTicks(Math.min(open, close), -randomInt(1, 5)),
+      close,
+      volume: randomInt(Math.round(stock.volume * 0.45), Math.round(stock.volume * 1.35))
+    });
+    close = open;
+  }
+  return history.reverse();
+}
+
+function candlePoint(candle) {
+  const { time, open, high, low, close } = candle;
+  return { time, open, high, low, close };
+}
+
+function volumePoint(candle) {
+  return {
+    time: candle.time,
+    value: candle.volume,
+    color: candle.close >= candle.open ? "rgba(239, 68, 68, 0.55)" : "rgba(59, 130, 246, 0.55)"
+  };
+}
+
+// 외부 차트가 로드되지 않아도 동일한 가상 일봉과 거래량을 표시한다.
+function drawLocalChart() {
+  const width = localCanvas.clientWidth;
+  const height = localCanvas.clientHeight;
+  if (width < 100 || height < 100) return;
+  const scale = window.devicePixelRatio || 1;
+  localCanvas.width = Math.round(width * scale);
+  localCanvas.height = Math.round(height * scale);
+  const ctx = localCanvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.font = '11px system-ui, "Malgun Gothic", sans-serif';
+  const right = width - 68;
+  const base = height - 26;
+  const candles = selectedStock.history.concat(selectedStock.liveCandle).slice(-Math.floor(right / 7));
+  const step = (right - 8) / candles.length;
+  const max = Math.max(...candles.map(c => c.high));
+  const min = Math.min(...candles.map(c => c.low));
+  const volumeMax = Math.max(...candles.map(c => c.volume));
+  const y = price => 22 + (max - price) * (base * 0.68 - 22) / Math.max(1, max - min);
+  const line = (x1, y1, x2, y2, color) => {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+  ctx.fillStyle = "#99a9c0";
+  for (let i = 0; i <= 4; i++) {
+    const value = Math.round(min + (max - min) * i / 4);
+    line(0, y(value), right, y(value), "#263448");
+    ctx.fillText(number.format(value), right + 6, y(value) + 4);
+  }
+  line(0, base * 0.76, width, base * 0.76, "#293345");
+  line(0, base, width, base, "#293345");
+  ctx.fillText("거래량", right + 6, base * 0.76 + 16);
+  candles.forEach((c, i) => {
+    const x = 8 + step * (i + 0.5);
+    const w = Math.max(2, step * 0.67);
+    if (i % Math.ceil(62 / step) === 0) {
+      ctx.fillStyle = "#99a9c0";
+      ctx.fillText(c.time.slice(5).replace("-", "/"), Math.max(4, x - 14), height - 8);
+    }
+    const color = c.close >= c.open ? candleUp : candleDown;
+    line(x, y(c.high), x, y(c.low), color);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, y(Math.max(c.open, c.close)), w, Math.max(1, Math.abs(y(c.open) - y(c.close))));
+    ctx.fillStyle = color + "88";
+    ctx.fillRect(x - w / 2, base, w, -base * 0.21 * c.volume / volumeMax);
+  });
+}
+
+function initializeChart() {
+  const library = window.LightweightCharts;
+  if (!library) {
+    localCanvas = document.createElement("canvas");
+    localCanvas.className = "local-chart";
+    chartStatus.replaceWith(localCanvas);
+    byId("chart-mode").textContent = "모의 일봉 · 기본 차트";
+    new ResizeObserver(drawLocalChart).observe(chartContainer);
+    loadStockChart(selectedStock);
+    return;
+  }
+
+  chartStatus.remove();
+  chart = library.createChart(chartContainer, {
+    autoSize: true,
+    layout: {
+      background: { type: "solid", color: "#111926" },
+      textColor: "#99a9c0",
+      attributionLogo: true
+    },
+    grid: {
+      vertLines: { color: "#202b3c" },
+      horzLines: { color: "#202b3c" }
+    },
+    rightPriceScale: {
+      borderColor: "#293345",
+      scaleMargins: { top: 0.08, bottom: 0.28 }
+    },
+    timeScale: {
+      borderColor: "#293345",
+      rightOffset: 3
+    },
+    localization: { locale: "ko-KR" }
+  });
+
+  volumeSeries = chart.addSeries(library.HistogramSeries, {
+    priceScaleId: "volume",
+    priceFormat: { type: "volume" },
+    priceLineVisible: false,
+    lastValueVisible: false
+  });
+  volumeSeries.priceScale().applyOptions({
+    scaleMargins: { top: 0.76, bottom: 0.02 }
+  });
+
+  candleSeries = chart.addSeries(library.CandlestickSeries, {
+    upColor: candleUp,
+    downColor: candleDown,
+    borderUpColor: candleUp,
+    borderDownColor: candleDown,
+    wickUpColor: candleUp,
+    wickDownColor: candleDown,
+    priceFormat: { type: "price", precision: 0, minMove: 1 }
+  });
+
+  loadStockChart(selectedStock);
+}
+
+function loadStockChart(stock) {
+  chartContainer.setAttribute("aria-label", `${stock.name} 일봉 및 거래량 차트`);
+  if (localCanvas) return drawLocalChart();
+  if (!chart) return;
+
+  const candles = stock.history.concat(stock.liveCandle);
+  candleSeries.setData(candles.map(candlePoint));
+  volumeSeries.setData(candles.map(volumePoint));
+  chart.timeScale().fitContent();
+}
+
+function renderChartLegend(candle) {
+  chartOpen.textContent = number.format(candle.open);
+  chartHigh.textContent = number.format(candle.high);
+  chartLow.textContent = number.format(candle.low);
+  chartClose.textContent = number.format(candle.close);
+  chartClose.className = directionClass(candle.close - candle.open);
+}
+
+function makeQuoteLevels(stock, direction) {
+  let price = stock.price;
+  return Array.from({ length: depth }, () => {
+    price = nextPrice(price, direction);
+    if (price < stock.lowerLimit || price > stock.upperLimit) return null;
+    return { price, quantity: randomInt(100, 5_000) };
+  });
+}
+
+function renderOrderbook(stock) {
+  const asks = makeQuoteLevels(stock, 1).reverse();
+  const bids = makeQuoteLevels(stock, -1);
+  const levels = asks.concat(bids);
+  const maxQuantity = Math.max(1, ...levels.map((level) => level ? level.quantity : 0));
+
+  levels.forEach((level, index) => {
+    const cells = bookRows[index];
+    const quantity = level ? number.format(level.quantity) : "—";
+    const width = level ? level.quantity / maxQuantity * 100 : 0;
+    const isAsk = index < depth;
+
+    cells.row.classList.toggle("empty", level === null);
+    cells.row.style.setProperty("--w", `${width}%`);
+    cells.quote.textContent = level ? number.format(level.price) : "—";
+    cells.quote.disabled = !level;
+    cells.quote.dataset.price = level ? String(level.price) : "";
+    cells.quote.setAttribute("aria-label",
+      level ? `${isAsk ? "매도" : "매수"} 호가 ${number.format(level.price)}원 주문창에 입력` : "호가 없음");
+    cells.ask.textContent = isAsk ? quantity : "";
+    cells.bid.textContent = isAsk ? "" : quantity;
+  });
+}
+
+function renderMarket() {
+  renderWatchlist();
+  renderHeader(selectedStock);
+  renderOrderbook(selectedStock);
+  renderChartLegend(selectedStock.liveCandle);
+  renderOrderForm();
+  renderBalance();
+}
+
+function simulateTick() {
+  for (const stock of stocks) {
+    const candidate = nextPrice(stock.price, randomInt(0, 1) === 0 ? -1 : 1);
+    if (candidate < stock.lowerLimit || candidate > stock.upperLimit) continue;
+    stock.price = candidate;
+    stock.volume += randomInt(10, 500);
+
+    const candle = stock.liveCandle;
+    candle.high = Math.max(candle.high, candidate);
+    candle.low = Math.min(candle.low, candidate);
+    candle.close = candidate;
+    candle.volume = stock.volume;
+  }
+  processPendingOrders();
+  renderMarket();
+  if (localCanvas) drawLocalChart();
+  if (chart) {
+    candleSeries.update(candlePoint(selectedStock.liveCandle));
+    volumeSeries.update(volumePoint(selectedStock.liveCandle));
+  }
+}
+
+function newAccount() {
+  return { cash: initialCash, positions: {}, pending: [], fills: [], nextId: 1 };
+}
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 4_000);
+}
+
+function validateAccount(data) {
+  const isWhole = (value) => Number.isSafeInteger(value) && value >= 0;
+  const validOrder = (order) => order && stockByCode.has(order.code)
+    && ["buy", "sell"].includes(order.side) && isWhole(order.id)
+    && isWhole(order.quantity) && order.quantity > 0 && isWhole(order.time)
+    && order.time <= 8.64e15 - 9 * 3600000;
+  if (!data || !isWhole(data.cash) || !isWhole(data.nextId)
+    || !data.positions || Array.isArray(data.positions) || typeof data.positions !== "object"
+    || !Array.isArray(data.pending) || !Array.isArray(data.fills)
+    || !Object.entries(data.positions).every(([code, position]) =>
+      stockByCode.has(code) && position && isWhole(position.quantity)
+      && position.quantity > 0 && isWhole(position.cost) && position.cost > 0)
+    || !data.pending.every((order) => validOrder(order) && isWhole(order.limit) && order.limit > 0)
+    || !data.fills.every((order) => validOrder(order) && isWhole(order.price) && order.price > 0
+      && isWhole(order.fee) && isWhole(order.tax))) {
+    throw new Error("Invalid account data");
+  }
+  const ids = new Set();
+  for (const order of [...data.pending, ...data.fills]) {
+    if (ids.has(order.id) || order.id >= data.nextId) throw new Error("Invalid order id");
+    ids.add(order.id);
+  }
+  let freeCash = data.cash;
+  const freeShares = new Map(Object.entries(data.positions).map(([code, p]) => [code, p.quantity]));
+  for (const order of data.pending) {
+    if (order.side === "buy") {
+      freeCash -= costs("buy", order.limit, order.quantity).payment;
+      if (freeCash < 0) throw new Error("Invalid cash reservation");
+    } else {
+      const left = (freeShares.get(order.code) ?? 0) - order.quantity;
+      if (left < 0) throw new Error("Invalid share reservation");
+      freeShares.set(order.code, left);
+    }
+  }
+  return data;
+}
+
+function loadAccount() {
+  localUnreadable = false;
+  try {
+    const saved = localStorage.getItem(storageKey);
+    return saved === null ? newAccount() : validateAccount(JSON.parse(saved));
+  } catch {
+    localUnreadable = true;
+    showToast("이 기기의 계좌를 읽을 수 없습니다. 기존 자료 보호를 위해 기기 저장과 주문을 중지했습니다.");
+    return newAccount();
+  }
+}
+
+function saveAccount() {
+  if (cloudAccount) {
+    cloudAccount.unsaved = true;
+    try {
+      sessionStorage.setItem(draftKey(cloudAccount), JSON.stringify({
+        revision: cloudAccount.revision, state: account
+      }));
+    } catch {
+      showToast("임시 저장을 사용할 수 없습니다. 동기화가 끝날 때까지 탭을 열어 두세요.");
+    }
+    void syncCloudAccount();
+    return;
+  }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(account));
+    storageWarningShown = false;
+  } catch {
+    if (!storageWarningShown) showToast("계좌를 저장하지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.");
+    storageWarningShown = true;
+  }
+  showAccountMode("이 기기에 저장");
+}
+
+function costs(side, price, quantity) {
+  const gross = price * quantity;
+  const fee = Math.floor(gross * 15 / 100_000);
+  const tax = side === "sell" ? Math.floor(gross * 18 / 10_000) : 0;
+  return { fee, tax, payment: side === "buy" ? gross + fee : gross - fee - tax };
+}
+
+function availableCash() {
+  const reserved = account.pending.reduce((total, order) =>
+    order.side === "buy" ? total + costs("buy", order.limit, order.quantity).payment : total, 0);
+  return account.cash - reserved;
+}
+
+function availableShares(code) {
+  const held = account.positions[code]?.quantity ?? 0;
+  const reserved = account.pending.reduce((total, order) =>
+    order.side === "sell" && order.code === code ? total + order.quantity : total, 0);
+  return held - reserved;
+}
+
+function effectivePrice() {
+  return orderType.value === "market" ? selectedStock.price : orderPrice.valueAsNumber;
+}
+
+function validatePrice(price) {
+  const { lowerLimit, upperLimit } = selectedStock;
+  if (!Number.isSafeInteger(price) || price < lowerLimit || price > upperLimit) {
+    return `가격은 ${number.format(lowerLimit)}원에서 ${number.format(upperLimit)}원 사이의 정수로 입력해 주세요.`;
+  }
+  if (price % getTickSize(price) !== 0) {
+    return `이 가격 구간의 호가 단위는 ${getTickSize(price)}원입니다.`;
+  }
+  return "";
+}
+
+function maxBuyQuantity(price) {
+  const cash = availableCash();
+  let low = 0;
+  let high = Math.floor(cash / price);
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (costs("buy", price, mid).payment <= cash) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+function setSide(nextSide) {
+  side = nextSide;
+  buyButton.setAttribute("aria-pressed", String(side === "buy"));
+  sellButton.setAttribute("aria-pressed", String(side === "sell"));
+  submitButton.className = side;
+  submitButton.textContent = side === "buy" ? "매수 주문" : "매도 주문";
+  renderOrderForm();
+}
+
+function renderOrderForm() {
+  submitButton.disabled = !canChangeAccount();
+  byId("reset-account").disabled = !canChangeAccount();
+  const market = orderType.value === "market";
+  orderPrice.disabled = market;
+  if (market) orderPrice.value = selectedStock.price;
+  byId("order-symbol").textContent = selectedStock.name;
+  byId("order-available").textContent = side === "buy"
+    ? `${number.format(availableCash())}원`
+    : `${number.format(availableShares(selectedStock.code))}주`;
+  byId("order-total-label").textContent = side === "buy" ? "예상 결제액" : "예상 수령액";
+
+  const price = effectivePrice();
+  const quantity = orderQuantity.valueAsNumber;
+  const validQuantity = Number.isSafeInteger(quantity) && quantity > 0;
+  byId("order-total").textContent = !validatePrice(price) && validQuantity
+    && Number.isSafeInteger(price * quantity)
+    ? `${number.format(costs(side, price, quantity).payment)}원`
+    : "—";
+}
+
+function canFill(order, price) {
+  if (order.limit === null) return true;
+  return order.side === "buy" ? price <= order.limit : price >= order.limit;
+}
+
+function fillOrder(order, price) {
+  const { code, side, quantity } = order;
+  const { fee, tax, payment } = costs(side, price, quantity);
+  const position = account.positions[code] ?? { quantity: 0, cost: 0 };
+  if (side === "buy") {
+    account.cash -= payment;
+    position.quantity += quantity;
+    position.cost += payment;
+    account.positions[code] = position;
+  } else {
+    account.cash += payment;
+    const remaining = position.quantity - quantity;
+    if (remaining === 0) delete account.positions[code];
+    else {
+      position.cost = Math.round(position.cost * remaining / position.quantity);
+      position.quantity = remaining;
+    }
+  }
+  account.fills.unshift({ ...order, price, fee, tax, time: Date.now() });
+}
+
+function submitOrder(event) {
+  event.preventDefault();
+  if (!canChangeAccount()) return showToast("계좌 동기화 상태를 확인해 주세요.");
+  const price = effectivePrice();
+  const priceError = validatePrice(price);
+  if (priceError) return showToast(priceError);
+  const quantity = orderQuantity.valueAsNumber;
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    return showToast("수량은 1주 이상의 정수로 입력해 주세요.");
+  }
+  if (side === "buy" && quantity > maxBuyQuantity(price)) {
+    return showToast("주문 가능한 예수금이 부족합니다.");
+  }
+  if (side === "sell" && quantity > availableShares(selectedStock.code)) {
+    return showToast("매도 가능 수량을 초과했습니다.");
+  }
+
+  const order = {
+    id: account.nextId++, code: selectedStock.code, side, quantity,
+    limit: orderType.value === "limit" ? price : null, time: Date.now()
+  };
+  const marketPrice = selectedStock.price;
+  if (canFill(order, marketPrice)) fillOrder(order, marketPrice);
+  else account.pending.push(order);
+
+  orderQuantity.value = "";
+  accountChanged();
+}
+
+function processPendingOrders() {
+  if (!canChangeAccount()) return;
+  const waiting = [];
+  let filled = false;
+  for (const order of account.pending) {
+    const price = stockByCode.get(order.code).price;
+    if (canFill(order, price)) {
+      fillOrder(order, price);
+      filled = true;
+    } else waiting.push(order);
+  }
+  if (filled) {
+    account.pending = waiting;
+    saveAccount();
+    renderOrderTables();
+  }
+}
+
+function emptyRow(columns, text) {
+  return `<tr><td class="empty-message" colspan="${columns}">${text}</td></tr>`;
+}
+
+function renderBalance() {
+  let marketValue = 0;
+  let invested = 0;
+  const rows = stocks.flatMap((stock) => {
+    const position = account.positions[stock.code];
+    if (!position) return [];
+    const value = position.quantity * stock.price;
+    const profit = value - position.cost;
+    const color = directionClass(profit);
+    invested += position.cost;
+    marketValue += value;
+    return `<tr><td>${stock.name}</td><td>${number.format(position.quantity)}</td>
+      <td>${number.format(availableShares(stock.code))}</td>
+      <td>${number.format(Math.round(position.cost / position.quantity))}</td>
+      <td>${number.format(stock.price)}</td><td class="${color}">${signedNumber.format(profit)}</td>
+      <td class="${color}">${percent.format(profit / position.cost)}</td></tr>`;
+  });
+
+  const result = marketValue - invested;
+  // 입출금이 없는 모의 계좌에서는 보유 원가와 현금의 합에 실현손익만 반영된다.
+  const realized = account.cash + invested - initialCash;
+  for (const [id, value] of [["realized", realized], ["net-profit", realized + result]]) {
+    byId(id).textContent = signedNumber.format(value);
+    byId(id).className = directionClass(value);
+  }
+  byId("holdings").innerHTML = rows.join("") || emptyRow(7, "보유 종목이 없습니다.");
+  byId("equity").textContent = number.format(account.cash + marketValue);
+  byId("cash").textContent = number.format(account.cash);
+  byId("buying-power").textContent = number.format(availableCash());
+  byId("market-value").textContent = number.format(marketValue);
+  byId("unrealized").textContent = signedNumber.format(result);
+  byId("return-rate").textContent = percent.format(invested ? result / invested : 0);
+  byId("unrealized").className = directionClass(result);
+  byId("return-rate").className = directionClass(result);
+}
+
+for (const stock of stocks) byId("filter-stock").add(new Option(stock.name, stock.code));
+function filteredFills() {
+  const code = byId("filter-stock").value;
+  const direction = byId("filter-side").value;
+  return account.fills.filter(order => (!code || order.code === code)
+    && (!direction || order.side === direction));
+}
+
+function downloadFile(name, data, type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+byId("export-csv").addEventListener("click", () => {
+  const rows = filteredFills();
+  if (!rows.length) return;
+  const lines = ["체결시각(KST),종목명,종목코드,구분,수량(주),체결가(원),수수료(원),거래세(원),현금증감(원)"];
+  for (const order of rows) {
+    const { code, side, quantity, price, fee, tax, time } = order;
+    const gross = quantity * price;
+    const timestamp = new Date(time + 9 * 3600000).toISOString().slice(0, 19).replace("T", " ");
+    lines.push([timestamp, stockByCode.get(code).name, code, side === "buy" ? "매수" : "매도",
+      quantity, price, fee, tax, (side === "buy" ? -gross : gross) - fee - tax].join(","));
+  }
+  downloadFile(`모의체결_${sessionDate}.csv`, "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
+});
+for (const id of ["filter-stock", "filter-side"]) byId(id).addEventListener("change", renderOrderTables);
+
+function renderOrderTables() {
+  byId("pending-count").textContent = account.pending.length ? ` (${account.pending.length})` : "";
+  const orderCells = (order) => {
+    const symbol = stockByCode.get(order.code).name;
+    const buy = order.side === "buy";
+    return `<td>${orderTime.format(order.time)}</td><td>${symbol}</td>
+      <td class="${buy ? "up" : "down"}">${buy ? "매수" : "매도"}</td>
+      <td>${number.format(order.quantity)}</td>`;
+  };
+  byId("open-orders").innerHTML = account.pending.map((order) =>
+    `<tr>${orderCells(order)}<td>${number.format(order.limit)}</td>
+    <td><button type="button" data-cancel="${order.id}">취소</button></td></tr>`
+  ).join("") || emptyRow(6, "미체결 주문이 없습니다.");
+  const rows = filteredFills();
+  byId("fill-count").textContent = `${number.format(rows.length)}건`;
+  byId("export-csv").disabled = !rows.length;
+  byId("fills").innerHTML = rows.map((order) =>
+    `<tr>${orderCells(order)}<td>${number.format(order.price)}</td>
+    <td>${number.format(order.fee)}</td><td>${number.format(order.tax)}</td></tr>`
+  ).join("") || emptyRow(7, account.fills.length ? "조건에 맞는 체결 내역이 없습니다." : "체결 내역이 없습니다.");
+  setCancelAvailability();
+}
+
+function setCancelAvailability() {
+  for (const button of byId("open-orders").querySelectorAll("button")) button.disabled = !canChangeAccount();
+}
+
+function accountChanged() {
+  saveAccount();
+  renderBalance();
+  renderOrderForm();
+  renderOrderTables();
+}
+
+orderPrice.value = selectedStock.price;
+orderForm.addEventListener("submit", submitOrder);
+orderForm.addEventListener("input", renderOrderForm);
+orderType.addEventListener("change", renderOrderForm);
+buyButton.addEventListener("click", () => setSide("buy"));
+sellButton.addEventListener("click", () => setSide("sell"));
+byId("quantity-ratios").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-ratio]");
+  if (!button) return;
+  const price = effectivePrice();
+  if (side === "buy") {
+    const priceError = validatePrice(price);
+    if (priceError) return showToast(priceError);
+  }
+  const maximum = side === "buy" ? maxBuyQuantity(price) : availableShares(selectedStock.code);
+  const quantity = Math.floor(maximum * Number(button.dataset.ratio) / 100);
+  if (quantity < 1) return showToast("선택한 비율로 주문할 수 있는 수량이 0주입니다.");
+  orderQuantity.value = quantity;
+  renderOrderForm();
+});
+byId("open-orders").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-cancel]");
+  if (!button || !canChangeAccount()) return;
+  const index = account.pending.findIndex((order) => order.id === Number(button.dataset.cancel));
+  if (index < 0) return;
+  account.pending.splice(index, 1);
+  accountChanged();
+});
+const tabs = document.querySelectorAll("[data-panel]");
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    for (const item of tabs) {
+      const active = item === tab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+      byId(item.dataset.panel).hidden = !active;
+    }
+  });
+}
+byId("reset-account").addEventListener("click", () => {
+  if (!canChangeAccount()) return;
+  if (!window.confirm("보유 종목, 미체결 주문, 체결 내역을 삭제하고 예수금을 5,000만 원으로 초기화할까요?")) return;
+  account = newAccount();
+  orderQuantity.value = "";
+  accountChanged();
+});
+
+function canChangeAccount() {
+  return !checkingSession && (cloudAccount
+    ? cloudAccount.ready && !cloudAccount.working && !cloudAccount.unsaved
+    : !localUnreadable);
+}
+
+function showAccountMode(status) {
+  const userLabel = byId("account-user");
+  userLabel.textContent = cloudAccount?.user.email ?? "";
+  userLabel.hidden = !cloudAccount;
+  byId("sign-out").hidden = !cloudAccount;
+  byId("sign-out").disabled = !cloudAccount || cloudAccount.working;
+  byId("open-auth").hidden = Boolean(cloudAccount);
+  byId("open-auth").disabled = checkingSession;
+  byId("sync-account").hidden = !cloudAccount;
+  byId("sync-account").disabled = !cloudAccount || cloudAccount.working || !!cloudAccount.conflict;
+  const pending = cloudAccount?.unsaved && !cloudAccount.working;
+  byId("sync-notice").hidden = !pending;
+  byId("use-server").hidden = !cloudAccount?.conflict;
+  if (pending) {
+    byId("sync-detail").textContent = cloudAccount.conflict
+      ? "서버에 다른 변경이 있습니다. 주문과 자동 체결을 멈췄습니다. 이 탭의 변경을 보관하려면 사본을 저장한 뒤 서버 계좌를 불러오세요."
+      : "서버에 저장되지 않은 변경이 있습니다. 이 탭을 닫지 말고 연결 후 동기화를 눌러 주세요.";
+  }
+  if (!cloudAccount && !checkingSession) {
+    if (localUnreadable) status = "기기 계좌 읽기 실패 · 주문 중지";
+    else if (storageWarningShown) status = "기기 저장 실패";
+  }
+  syncStatus.classList.toggle("warn", !!pending || (!cloudAccount && (localUnreadable || storageWarningShown)));
+  syncStatus.textContent = status;
+  renderOrderForm();
+  setCancelAvailability();
+}
+
+function draftKey(active) {
+  return storageKey + ":draft:" + active.user.id;
+}
+
+function clearDraft(active) {
+  try { sessionStorage.removeItem(draftKey(active)); } catch {}
+}
+
+function restoreDraft(active) {
+  try {
+    const raw = sessionStorage.getItem(draftKey(active));
+    if (raw === null) return;
+    const draft = JSON.parse(raw);
+    if (!Number.isSafeInteger(draft.revision) || draft.revision < 0) throw new Error();
+    account = validateAccount(draft.state);
+    active.revision = draft.revision;
+    active.ready = true;
+    active.unsaved = true;
+  } catch {
+    showToast("임시 사본을 읽지 못해 서버 계좌를 확인합니다.");
+  }
+}
+
+// JSONB 응답은 객체의 키 순서가 달라질 수 있다. 배열 순서는 유지한다.
+function canonicalState(state) {
+  return JSON.stringify(state, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  });
+}
+
+byId("backup-draft").addEventListener("click", () => {
+  if (!cloudAccount?.unsaved) return;
+  downloadFile(`모의계좌_미저장_${sessionDate}.json`,
+    JSON.stringify({ revision: cloudAccount.revision, state: account }, null, 2), "application/json");
+});
+byId("use-server").addEventListener("click", () => {
+  if (!cloudAccount?.conflict || cloudAccount.working) return;
+  if (window.confirm("이 탭의 미저장 변경을 버리고 서버의 최신 계좌를 불러올까요?")) {
+    void syncCloudAccount(true);
+  }
+});
+window.addEventListener("beforeunload", event => {
+  if (cloudAccount ? cloudAccount.unsaved : storageWarningShown) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
+async function readCloudAccount(userId) {
+  const { data, error } = await backend.from("krx_sim_accounts")
+    .select("state,revision").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function syncCloudAccount(useServer = false) {
+  const active = cloudAccount;
+  if (!active || active.working || (active.conflict && !useServer)) return;
+  active.working = true;
+  showAccountMode(active.unsaved && !useServer ? "계좌 저장 중" : "계좌 불러오는 중");
+  let status = "동기화 완료";
+  try {
+    const userId = active.user.id;
+    if (active.unsaved && !useServer) {
+      const nextRevision = active.revision + 1;
+      const { data, error } = await backend.from("krx_sim_accounts")
+        .update({ state: account, revision: nextRevision })
+        .eq("user_id", userId).eq("revision", active.revision)
+        .select("revision").maybeSingle();
+      if (error) throw error;
+      if (cloudAccount !== active) return;
+      if (data) {
+        active.revision = data.revision;
+        active.unsaved = false;
+        clearDraft(active);
+        return;
+      }
+    }
+
+    let row = await readCloudAccount(userId);
+    if (cloudAccount !== active) return;
+    if (!row && !active.ready && !active.loaded) {
+      const local = loadAccount();
+      const hasLocalActivity = local.nextId > 1 || local.cash !== initialCash
+        || Object.keys(local.positions).length > 0;
+      const importLocal = hasLocalActivity &&
+        window.confirm("이 브라우저에 저장된 모의 계좌를 새 온라인 계좌로 가져올까요?");
+      const { data, error } = await backend.from("krx_sim_accounts")
+        .insert({ user_id: userId, state: importLocal ? local : newAccount() })
+        .select("state,revision").single();
+      if (error && error.code !== "23505") throw error;
+      row = error ? await readCloudAccount(userId) : data;
+    }
+    if (cloudAccount !== active) return;
+    if (!row || !Number.isSafeInteger(row.revision) || row.revision < 0) throw new Error("Invalid cloud account");
+    const remote = validateAccount(row.state);
+    if (active.unsaved && !useServer && canonicalState(remote) !== canonicalState(account)) {
+      active.conflict = true;
+      status = "저장 충돌 · 확인 필요";
+      return;
+    }
+    account = remote;
+    if (active.unsaved) clearDraft(active);
+    active.conflict = false;
+    active.revision = row.revision;
+    active.ready = true;
+    active.loaded = true;
+    active.unsaved = false;
+    renderBalance();
+    renderOrderTables();
+  } catch {
+    if (cloudAccount !== active) return;
+    if (!active.unsaved) active.ready = false;
+    status = active.conflict ? "저장 충돌 · 확인 필요" : active.unsaved ? "저장 대기 · 동기화 필요" : "불러오기 실패";
+    showToast(active.conflict ? "계좌를 불러오지 못했습니다. 서버 계좌 불러오기를 다시 눌러 주세요."
+      : "계좌를 동기화하지 못했습니다. 연결 상태를 확인한 뒤 동기화를 다시 눌러 주세요.");
+  } finally {
+    active.working = false;
+    if (cloudAccount === active) showAccountMode(status);
+  }
+}
+
+function changeSession(user) {
+  const initial = checkingSession;
+  checkingSession = false;
+  if (cloudAccount?.user.id === user?.id) {
+    if (initial) showAccountMode("이 기기에 저장");
+    return;
+  }
+
+  orderQuantity.value = "";
+  byId("filter-stock").value = "";
+  byId("filter-side").value = "";
+  if (user) {
+    cloudAccount = { user, revision: 0, ready: false, loaded: false, working: false, unsaved: false, conflict: false };
+    account = newAccount();
+    restoreDraft(cloudAccount);
+    authForm.reset();
+    authDialog.close();
+  } else {
+    cloudAccount = null;
+    account = loadAccount();
+  }
+  showAccountMode(user ? "계좌 불러오는 중" : "이 기기에 저장");
+  renderBalance();
+  renderOrderTables();
+  if (user) void syncCloudAccount();
+}
+
+function initializeAuth() {
+  const url = document.querySelector('meta[name="supabase-url"]').content.trim();
+  const key = document.querySelector('meta[name="supabase-publishable-key"]').content.trim();
+  if (!url || !key.startsWith("sb_publishable_") || !window.supabase) {
+    changeSession();
+    return;
+  }
+
+  try {
+    backend = window.supabase.createClient(url, key);
+    checkingSession = true;
+    showAccountMode("로그인 상태 확인 중");
+    backend.auth.onAuthStateChange((_, session) => {
+      setTimeout(() => changeSession(session?.user), 0);
+    });
+  } catch {
+    backend = undefined;
+    checkingSession = false;
+    showAccountMode("이 기기에 저장");
+  }
+}
+
+byId("open-auth").addEventListener("click", () => {
+  authMessage.textContent = backend
+    ? "이메일 계정을 사용하면 다른 기기에서 같은 모의 계좌를 열 수 있습니다."
+    : "온라인 계좌에 연결할 수 없습니다. 인터넷 연결을 확인하고 새로고침해 주세요.";
+  byId("auth-login").disabled = !backend;
+  byId("auth-signup").disabled = !backend;
+  authDialog.showModal();
+});
+byId("auth-close").addEventListener("click", () => authDialog.close());
+authDialog.addEventListener("close", () => { byId("auth-password").value = ""; });
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!backend) return;
+  const signup = event.submitter?.value === "signup";
+  const email = byId("auth-email").value.trim();
+  const password = byId("auth-password").value;
+  if (signup && password.length < 8) {
+    authMessage.textContent = "회원가입 비밀번호는 8자 이상 입력해 주세요.";
+    return;
+  }
+
+  byId("auth-login").disabled = true;
+  byId("auth-signup").disabled = true;
+  authMessage.textContent = signup ? "가입 요청 중" : "로그인 중";
+  try {
+    const credentials = { email, password };
+    const { data, error } = signup
+      ? await backend.auth.signUp(credentials)
+      : await backend.auth.signInWithPassword(credentials);
+    if (error) {
+      if (signup && error.code === "email_address_not_authorized") {
+        authMessage.textContent = "현재 프로젝트의 기본 메일 발송은 Supabase 팀 이메일만 지원합니다.";
+        return;
+      }
+      if (signup && error.code === "over_email_send_rate_limit") {
+        authMessage.textContent = "이메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.";
+        return;
+      }
+      authMessage.textContent = signup
+        ? "가입 요청을 처리하지 못했습니다. 이메일과 비밀번호를 확인해 주세요."
+        : "로그인에 실패했습니다. 이메일, 비밀번호, 이메일 인증 여부를 확인해 주세요.";
+      return;
+    }
+    if (data.session) changeSession(data.session.user);
+    else {
+      byId("auth-password").value = "";
+      authMessage.textContent = "받은 편지함의 가입 확인 링크를 연 뒤, 이 앱으로 돌아와 로그인해 주세요.";
+    }
+  } catch {
+    authMessage.textContent = "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  } finally {
+    byId("auth-login").disabled = false;
+    byId("auth-signup").disabled = false;
+  }
+});
+byId("sync-account").addEventListener("click", () => void syncCloudAccount());
+window.addEventListener("online", () => void syncCloudAccount());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void syncCloudAccount();
+});
+byId("sign-out").addEventListener("click", async () => {
+  const active = cloudAccount;
+  if (!active || active.working) return;
+  if (active.unsaved && !window.confirm("저장되지 않은 변경을 취소하고 로그아웃할까요?")) return;
+  active.working = true;
+  showAccountMode("로그아웃 중");
+  try {
+    const { error } = await backend.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    if (active.unsaved) clearDraft(active);
+    if (cloudAccount === active) changeSession();
+  } catch {
+    showToast("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  } finally {
+    active.working = false;
+    if (cloudAccount === active) showAccountMode(active.unsaved ? "저장 대기 · 동기화 필요" : "로그아웃 실패");
+  }
+});
+
+showAccountMode("로그인 상태 확인 중");
+renderOrderTables();
+renderMarket();
+setInterval(simulateTick, 1_000);
+document.addEventListener("DOMContentLoaded", initializeChart, { once: true });
+document.addEventListener("DOMContentLoaded", initializeAuth, { once: true });
+</script>
+</body>
+</html>
