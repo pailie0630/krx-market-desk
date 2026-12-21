@@ -654,7 +654,7 @@ function volumePoint(candle) {
 }
 
 // 외부 차트가 로드되지 않아도 동일한 가상 일봉과 거래량을 표시한다.
-function drawLocalChart(canvas=localCanvas, stock=selectedStock) {
+function drawLocalChart(canvas=localCanvas, stock=selectedStock, showVolume=true) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (width < 100 || height < 48) return;
@@ -672,7 +672,7 @@ function drawLocalChart(canvas=localCanvas, stock=selectedStock) {
   const min = Math.min(...candles.map(c => c.low));
   const volumeMax = Math.max(...candles.map(c => c.volume));
   const top = Math.min(22,base * 0.15);
-  const y = price => top + (max - price) * (base * 0.68 - top) / Math.max(1, max - min);
+  const y = price => top + (max - price) * (base * (showVolume?0.68:0.93) - top) / Math.max(1, max - min);
   const line = (x1, y1, x2, y2, color) => {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -686,9 +686,9 @@ function drawLocalChart(canvas=localCanvas, stock=selectedStock) {
     line(0, y(value), right, y(value), "#263448");
     ctx.fillText(number.format(value), right + 6, y(value) + 4);
   }
-  line(0, base * 0.76, width, base * 0.76, "#293345");
+  if (showVolume) line(0, base * 0.76, width, base * 0.76, "#293345");
   line(0, base, width, base, "#293345");
-  ctx.fillText("거래량", right + 6, base * 0.76 + 16);
+  if (showVolume) ctx.fillText("거래량", right + 6, base * 0.76 + 16);
   candles.forEach((c, i) => {
     const x = 8 + step * (i + 0.5);
     const w = Math.max(2, step * 0.67);
@@ -700,8 +700,10 @@ function drawLocalChart(canvas=localCanvas, stock=selectedStock) {
     line(x, y(c.high), x, y(c.low), color);
     ctx.fillStyle = color;
     ctx.fillRect(x - w / 2, y(Math.max(c.open, c.close)), w, Math.max(1, Math.abs(y(c.open) - y(c.close))));
-    ctx.fillStyle = color + "88";
-    ctx.fillRect(x - w / 2, base, w, -base * 0.21 * c.volume / volumeMax);
+    if (showVolume) {
+      ctx.fillStyle = color + "88";
+      ctx.fillRect(x - w / 2, base, w, -base * 0.21 * c.volume / volumeMax);
+    }
   });
 }
 
@@ -722,7 +724,7 @@ function initializeChart() {
   loadStockChart(selectedStock);
 }
 
-function createMarketChart(container) {
+function createMarketChart(container, showVolume=true) {
   const library=window.LightweightCharts;
   const chart = library.createChart(container, {
     autoSize: true,
@@ -738,7 +740,7 @@ function createMarketChart(container) {
     },
     rightPriceScale: {
       borderColor: "#293345",
-      scaleMargins: { top: 0.08, bottom: 0.28 }
+      scaleMargins: { top: 0.08, bottom: showVolume?0.28:0.08 }
     },
     timeScale: {
       borderColor: "#293345",
@@ -747,13 +749,13 @@ function createMarketChart(container) {
     localization: { locale: "ko-KR" }
   });
 
-  const volumeSeries = chart.addSeries(library.HistogramSeries, {
+  const volumeSeries = showVolume ? chart.addSeries(library.HistogramSeries, {
     priceScaleId: "volume",
     priceFormat: { type: "volume" },
     priceLineVisible: false,
     lastValueVisible: false
-  });
-  volumeSeries.priceScale().applyOptions({
+  }) : null;
+  volumeSeries?.priceScale().applyOptions({
     scaleMargins: { top: 0.76, bottom: 0.02 }
   });
 
@@ -1902,17 +1904,17 @@ function initializeBoardCharts() {
     const plot=document.createElement("div");
     plot.className="board-plot";
     plot.setAttribute("role","img");
-    plot.setAttribute("aria-label",stock.name+" 일봉과 거래량 차트");
+    plot.setAttribute("aria-label",stock.name+" 주가 일봉 차트");
     card.append(title,stats,plot);
     grid.append(card);
     const entry={stock,stats};
     if (window.LightweightCharts) {
-      Object.assign(entry,createMarketChart(plot));
+      Object.assign(entry,createMarketChart(plot,false));
     } else {
       entry.canvas=document.createElement("canvas");
       entry.canvas.className="local-chart";
       plot.append(entry.canvas);
-      new ResizeObserver(()=>drawLocalChart(entry.canvas,stock)).observe(plot);
+      new ResizeObserver(()=>drawLocalChart(entry.canvas,stock,false)).observe(plot);
     }
     boardCharts.push(entry);
   }
@@ -1922,7 +1924,7 @@ function initializeBoardCharts() {
 function renderBoardQuotes() {
   byId("board-clock").textContent=byId("market-time").textContent;
   for (const entry of boardCharts) {
-    const {stock,stats,canvas,chart,candleSeries,volumeSeries}=entry;
+    const {stock,stats,canvas,chart,candleSeries}=entry;
     const live=stock.liveCandle;
     const change=stock.price-stock.previousClose;
     const price=document.createElement("b");
@@ -1932,16 +1934,14 @@ function renderBoardQuotes() {
       "시가 "+number.format(live.open)+" · 고가 "+number.format(live.high)+" · 저가 "+number.format(live.low)+" · 현재가 ",
       price," · 거래량 "+number.format(live.volume)+"주");
     if (canvas) {
-      drawLocalChart(canvas,stock);
+      drawLocalChart(canvas,stock,false);
     } else if (entry.history!==stock.history) {
       entry.history=stock.history;
       const candles=stock.history.concat(live);
       candleSeries.setData(candles.map(candlePoint));
-      volumeSeries.setData(candles.map(volumePoint));
       chart.timeScale().fitContent();
     } else {
       candleSeries.update(candlePoint(live));
-      volumeSeries.update(volumePoint(live));
     }
   }
 }
